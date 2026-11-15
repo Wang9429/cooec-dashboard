@@ -1,4 +1,4 @@
 :HL["/cooec-dashboard/v23/_next/static/chunks/1w6_o4i2ijt-r.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"property-rights","h":96,"c":"$Q2"}]]
-0:{"b":"ab3b7e25cd132a15a547d2052f4fddb3266f13e8","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"409c48e1e00cdca9b4a858c3e03e61369defc224","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
