@@ -1,10 +1,10 @@
 {
   "product": "海油工程穿透式监管大屏",
   "version": "2.3.0",
-  "commit": "e881a0b19dadd8b0a96e6d454d2e6158b00eab7c",
-  "commitShort": "e881a0b",
+  "commit": "ab3b7e25cd132a15a547d2052f4fddb3266f13e8",
+  "commitShort": "ab3b7e2",
   "basePath": "/cooec-dashboard/v23",
   "dataBatch": "SYN-2026H1-01",
-  "builtAt": "2026-11-13T18:12:23.531Z",
-  "builtAtShanghai": "2026-11-14 02:12:23 (UTC+8)"
+  "builtAt": "2026-11-15T09:40:59.146Z",
+  "builtAtShanghai": "2026-11-15 17:40:59 (UTC+8)"
 }
