@@ -84,10 +84,22 @@ async function capture(browser: Browser, url: string) {
     .filter(Boolean);
 }
 
+/** 按行 LCS 对比，输出删除（−）与新增（＋）的行 */
 function diff(a: string[], b: string[]) {
+  const m = a.length;
+  const n = b.length;
+  const L = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   const out: string[] = [];
-  const n = Math.max(a.length, b.length);
-  for (let i = 0; i < n; i++) if (a[i] !== b[i]) out.push(`  #${i}\n    原：${a[i] ?? "（无）"}\n    新：${b[i] ?? "（无）"}`);
+  let i = 0;
+  let j = 0;
+  while (i < m || j < n) {
+    if (i < m && j < n && a[i] === b[j]) {
+      i += 1;
+      j += 1;
+    } else if (j < n && (i === m || L[i][j + 1] >= L[i + 1][j])) out.push(`＋ ${b[j++]}`);
+    else out.push(`− ${a[i++]}`);
+  }
   return out;
 }
 
@@ -99,18 +111,21 @@ async function main() {
   });
   const list = cases();
   const report: string[] = [];
+  const tally = new Map<string, number>();
   let failed = 0;
   for (const c of list) {
     const [a, b] = await Promise.all([capture(browser, ORIGINAL + c.path), capture(browser, REBUILT + c.path)]);
     const d = diff(a, b);
     if (d.length) {
       failed += 1;
-      report.push(`✗ ${c.name}（${d.length} 处）\n${d.slice(0, 12).join("\n")}`);
+      for (const l of new Set(d.map((x) => x.replace(/[\d,.+-]+/g, "#")))) tally.set(l, (tally.get(l) ?? 0) + 1);
+      report.push(`✗ ${c.name}（${d.length} 行）\n${d.map((x) => `    ${x}`).join("\n")}`);
     } else report.push(`✓ ${c.name}（${a.length} 行一致）`);
   }
   await browser.close();
   const summary = `对照 ${list.length} 个页面状态：一致 ${list.length - failed}，不一致 ${failed}`;
-  const body = `${report.join("\n")}\n\n${summary}\n`;
+  const top = [...tally].sort((x, y) => y[1] - x[1]).map(([l, k]) => `  ${String(k).padStart(3)} 个状态  ${l}`);
+  const body = `${summary}\n\n差异行汇总（数字记为 #）：\n${top.join("\n")}\n\n${report.join("\n")}\n`;
   if (args.out) fs.writeFileSync(args.out, body);
   console.log(args.out ? summary : body);
   if (failed && !process.env.PARITY_EXPECT_DIFF) process.exit(1);

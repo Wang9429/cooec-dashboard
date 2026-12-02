@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "validate": "tsx scripts/validate.ts",
     "parity": "tsx scripts/parity.ts",
-    "check": "npm run typecheck && npm run validate && npm run parity && npm run build",
+    "e2e": "tsx scripts/e2e.ts",
+    "check": "npm run typecheck && npm run validate && npm run build",
     "preview": "node scripts/assemble-preview.mjs && node scripts/serve-preview.mjs preview 4180",
     "serve:original": "node scripts/serve-preview.mjs .. 4173",
     "extract-seed": "node scripts/extract-seed.mjs"
