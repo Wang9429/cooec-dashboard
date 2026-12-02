@@ -1,12 +1,13 @@
 /** 资金管理页与综合总览资金卡片共用的查询。 */
 import { db } from "@/data";
-import type { Account } from "@/data/types";
+import type { Account, DepositQuota, FundDoc } from "@/data/types";
 import { sum, toWan } from "./format";
 import { fxMonthRate, fxRateAsOf } from "./metric";
 import {
   childrenOf,
   monthEnd,
   monthLabel,
+  orgDisplayName,
   orgName,
   reportWindow,
   scopeOrgIds,
@@ -112,11 +113,11 @@ export function reportMetric(key: ReportMetricKey, scope: Scope): ReportMetric {
 
   switch (key) {
     case "revenue":
-      return ok(toWan(flow.total("revenue")), "万元", cumLabel, "本年累计至实际数据月份，不是单月发生额");
+      return ok(toWan(flow.total("revenue")), "万元", cumLabel);
     case "opProfit":
-      return ok(toWan(flow.total("opProfit")), "万元", cumLabel, "本年累计至实际数据月份，不是单月发生额");
+      return ok(toWan(flow.total("opProfit")), "万元", cumLabel);
     case "opCash":
-      return ok(toWan(flow.total("opCashFlow")), "万元", cumLabel, "本年累计至实际数据月份，不是单月发生额");
+      return ok(toWan(flow.total("opCashFlow")), "万元", cumLabel);
     case "roe": {
       const open = balanceOf(reportId, `${Number(w.year) - 1}-12-31`);
       const close = balanceOf(reportId, w.end);
@@ -131,13 +132,13 @@ export function reportMetric(key: ReportMetricKey, scope: Scope): ReportMetric {
         (l) => l.reportId === reportId && l.periodStart === `${w.year}-01-01` && l.periodEnd === w.end,
       );
       return p && p.value != null
-        ? ok(p.value, p.unit, cumLabel, "来源期间值，未按月平均或年化")
+        ? ok(p.value, p.unit, cumLabel)
         : empty("万元/人", "未取得该累计期间的全员劳动生产率", cumLabel);
     }
     case "totalProfit":
       return extras.some((x) => !x || x.totalProfit == null)
         ? empty("万元", "未取得该累计期间的利润总额", cumLabel)
-        : ok(toWan(sum(extras, (x) => x?.totalProfit ?? 0)), "万元", cumLabel, "本年累计至实际数据月份，不是单月利润");
+        : ok(toWan(sum(extras, (x) => x?.totalProfit ?? 0)), "万元", cumLabel);
     default: {
       const field = key === "cashRate" ? "salesCash" : "rdExpense";
       if (extras.some((x) => !x || x[field] == null))
@@ -154,8 +155,8 @@ export function reportMetric(key: ReportMetricKey, scope: Scope): ReportMetric {
             "%",
             cumLabel,
             key === "cashRate"
-              ? "累计销售收现／累计营业收入，不是各月比率的平均"
-              : "累计研发经费投入／累计营业收入，不是各月比率的平均",
+              ? "累计销售收现／累计营业收入"
+              : "累计研发经费投入／累计营业收入",
           );
     }
   }
@@ -225,14 +226,12 @@ interface Totals {
   balance: number;
   available: number;
   restricted: number;
-  collected: number;
-  retained: number;
   count: number;
   missing: number;
 }
 
 function totalsOf(orgIds: string[], date: string): Totals {
-  const t: Totals = { balance: 0, available: 0, restricted: 0, collected: 0, retained: 0, count: 0, missing: 0 };
+  const t: Totals = { balance: 0, available: 0, restricted: 0, count: 0, missing: 0 };
   for (const r of accountRows(orgIds, date)) {
     t.count += 1;
     if (r.balanceCny == null || r.availableCny == null) {
@@ -242,8 +241,6 @@ function totalsOf(orgIds: string[], date: string): Totals {
     t.balance += r.balanceCny;
     t.available += r.availableCny;
     t.restricted += r.restrictedCny ?? 0;
-    if (r.acc.poolRole === "collected") t.collected += r.balanceCny;
-    else t.retained += r.balanceCny;
   }
   return t;
 }
@@ -256,16 +253,42 @@ export function balanceSummary(scope: Pick<Scope, "orgId" | "sub" | "asOf">) {
   return { balance: t.balance, available: t.available, restricted: t.restricted, missing: false, empty: false };
 }
 
-/** 总部资金集中度（V2.3 原口径）：归集至财务公司的余额 ÷ 总部含下级银行账户余额。 */
-export function concentration(asOf: string) {
-  const t = totalsOf(subtree("HQ"), asOf);
-  const denom = t.collected + t.retained;
-  return {
-    rate: t.missing || denom <= 0 ? null : t.collected / denom,
-    asOf,
-    missing: t.missing > 0 || t.count === 0,
-  };
+/** 查询日有效的金融服务框架协议存款限额：生效日 ≤ 查询日 ≤ 到期日。 */
+export function effectiveQuota(asOf: string): DepositQuota | null {
+  return (
+    db.depositQuotas
+      .filter((q) => q.effective <= asOf && (!q.expiry || asOf <= q.expiry))
+      .sort((a, b) => (a.effective < b.effective ? 1 : -1))[0] ?? null
+  );
 }
+
+/** 海工整体在财务公司的存款余额（折人民币，元）；任一财务公司账户缺当日快照即为空。 */
+export function financeCompanyBalance(asOf: string): number | null {
+  const rows = accountRows(subtree("HQ"), asOf).filter((r) => r.acc.institutionClass === "财务公司");
+  if (!rows.length || rows.some((r) => r.balanceCny == null)) return null;
+  return sum(rows, (r) => r.balanceCny ?? 0);
+}
+
+/**
+ * 资金集中度（海工整体）：查询日财务公司存款余额 ÷ 查询日有效的协议存款限额。
+ * 不随管理组织筛选改变；余额或有效限额缺失、限额为 0 时为空；超过 100% 按实际显示。
+ */
+export function concentrationOf(balance: number | null, quota: Pick<DepositQuota, "amount"> | null) {
+  const reason =
+    balance == null ? "未取得查询日财务公司存款余额" : !quota ? "查询日无有效存款限额" : quota.amount === 0 ? "存款限额为 0" : "";
+  return { rate: reason || !quota || balance == null ? null : balance / quota.amount, reason };
+}
+
+export function concentration(asOf: string) {
+  const balance = financeCompanyBalance(asOf);
+  const quota = effectiveQuota(asOf);
+  return { asOf, balance, quota, ...concentrationOf(balance, quota) };
+}
+
+/** 账户用途：取账户登记的用途，与账户类型（基本户／一般户／专户）分开。 */
+export const accountUsage = (a: Account) => a.usage ?? a.specialUse ?? a.purpose ?? "未提供";
+
+export const isSupplement = (r: { syn?: string }) => r.syn === db.supBatch;
 
 export type Dim = "institution" | "region" | "type" | "country" | "bankNature" | "ccy";
 
@@ -278,8 +301,13 @@ export const DIMENSIONS: { value: Dim; label: string }[] = [
   { value: "ccy", label: "币种" },
 ];
 
-export const CCY_NAME: Record<string, string> = { CNY: "人民币", USD: "美元", EUR: "欧元" };
+export const CCY_NAME: Record<string, string> = { CNY: "人民币", USD: "美元", EUR: "欧元", CAD: "加元" };
 export const ccyLabel = (ccy: string) => `${CCY_NAME[ccy] ?? ccy} ${ccy}`;
+
+/** 币种分布分组：人民币、美元、加元单列，其余币种归入“其他”。清单仍显示真实币种。 */
+const CCY_BUCKET: Record<string, string> = { CNY: "人民币", USD: "美元", CAD: "加元" };
+export const CCY_BUCKETS = ["人民币", "美元", "加元", "其他"];
+export const ccyBucket = (ccy: string) => CCY_BUCKET[ccy] ?? "其他";
 
 export function bucketKey(r: AccountRow, dim: Dim): string | null {
   const a = r.acc;
@@ -295,7 +323,7 @@ export function bucketKey(r: AccountRow, dim: Dim): string | null {
     case "bankNature":
       return a.institutionClass === "财务公司" ? null : (a.bankNature ?? "未提供");
     default:
-      return ccyLabel(a.ccy);
+      return ccyBucket(a.ccy);
   }
 }
 
@@ -445,7 +473,14 @@ export function flowSpan(asOf: string, span: "day" | "month") {
   return { from: asOf, to: asOf };
 }
 
-/* ---------------- 经营现金流抵消（V2.3 原口径：报表抵消明细） ---------------- */
+/* ---------------- 收付款确认单 ---------------- */
+
+const docByTx = new Map(db.fundDocs.filter((d) => d.txId).map((d) => [d.txId!, d]));
+
+/** 交易流水关联的确认单；只按流水编号关联，不按金额匹配。 */
+export const fundDocOf = (txId: string): FundDoc | null => docByTx.get(txId) ?? null;
+
+/* ---------------- 经营活动现金流净额（资金单据口径） ---------------- */
 
 export interface ElimRow {
   key: string;
@@ -459,95 +494,105 @@ export interface ElimRow {
   total?: boolean;
 }
 
-const nullableSum = (vals: (number | null)[]) => (vals.some((v) => v == null) ? null : sum(vals, (v) => v ?? 0));
+export const OCF_BASIS = "资金单据口径";
 
-export function cashElimination(scope: Scope, focus: string | null) {
-  const w = reportWindow(scope.asOf);
-  const period = w && windowComplete(w) ? windowLabel(w) : "未取得完整累计月份";
-  const res = reportFor(scope.orgId, scope.sub);
-  if (!w || !windowComplete(w) || !res.reportId)
-    return { report: "", period, rows: [] as ElimRow[] };
-  const report = `${reportName(res.reportId)}（${reportBasis(res.reportId)}）`;
-  const flow = flowSet(res.reportId, w.months);
-  const headline = flow.missing.length ? null : flow.total("opCashFlow");
-  if (reportBasis(res.reportId) !== "合并")
-    return {
-      report,
-      period,
-      rows: [
-        {
-          key: scope.orgId,
-          orgId: scope.orgId,
-          label: orgName(scope.orgId),
-          before: null,
-          adjust: null,
-          after: headline,
-          expandable: false,
-          layer: false,
-        },
-      ],
-    };
-  const lines = db.cashElimLines.filter((l) => l.reportId === res.reportId && w.months.includes(l.month));
-  const leaves = [...new Set(lines.filter((l) => l.entityId).map((l) => l.entityId!))].map((entityId) => {
-    const ls = lines.filter((l) => l.entityId === entityId);
-    const full = ls.length === w.months.length;
-    return {
-      key: entityId,
-      orgId: ls[0].orgId,
-      label: ls[0].label,
-      before: full ? nullableSum(ls.map((l) => l.before)) : null,
-      adjust: full ? nullableSum(ls.map((l) => l.adjust)) : null,
-      after: full ? nullableSum(ls.map((l) => l.after)) : null,
-      expandable: false,
-      layer: false,
-    };
-  });
-  const layerLines = lines.filter((l) => !l.entityId);
-  const layerFull = layerLines.length === w.months.length;
-  const layer: ElimRow | null = layerLines.length
-    ? {
-        key: "LAYER",
-        orgId: null,
-        label: "合并层调整",
-        before: layerFull ? nullableSum(layerLines.map((l) => l.before)) : null,
-        adjust: layerFull ? nullableSum(layerLines.map((l) => l.adjust)) : null,
-        after: layerFull ? nullableSum(layerLines.map((l) => l.after)) : null,
-        expandable: false,
-        layer: true,
+/** 卡片累计期间：报表窗口所在年度 1 月 1 日至窗口月末。 */
+export function ocfPeriod(asOf: string) {
+  const w = reportWindow(asOf);
+  if (!w || !windowComplete(w)) return null;
+  return { from: `${w.year}-01-01`, to: w.end, label: windowLabel(w) };
+}
+
+const docOrg = new Map<string, FundDoc[]>();
+for (const d of db.fundDocs) if (d.cashFlowClass === "经营活动") docOrg.set(d.orgId, [...(docOrg.get(d.orgId) ?? []), d]);
+
+const allOrgIds = new Set(db.orgs.map((o) => o.id));
+
+const docCny = (d: FundDoc) => d.amount * fxMonthRate(d.ccy, d.bizDate);
+
+/**
+ * 一组单位在期间内的经营类确认单汇总（元）：
+ * 抵消前 = 经营收款 − 经营付款；调整 = 海工内部经营付款 − 海工内部经营收款；抵消后 = 抵消前 + 调整。
+ * 对方单位是否属海工内部，以确认单上的对方单位编码对照海工全部管理组织判断，与当前筛选无关。
+ */
+export function ocfOf(orgIds: string[], from: string, to: string) {
+  let recv = 0;
+  let pay = 0;
+  let innerRecv = 0;
+  let innerPay = 0;
+  let n = 0;
+  for (const id of orgIds)
+    for (const d of docOrg.get(id) ?? []) {
+      if (d.bizDate < from || d.bizDate > to) continue;
+      const v = docCny(d);
+      const inner = d.counterpartyOrgId != null && allOrgIds.has(d.counterpartyOrgId);
+      n += 1;
+      if (d.direction === "in") {
+        recv += v;
+        if (inner) innerRecv += v;
+      } else {
+        pay += v;
+        if (inner) innerPay += v;
       }
-    : null;
-  const inScope = new Set(scopeOrgIds(scope));
-  const rows: ElimRow[] = [];
-  if (focus) {
-    const set = new Set(subtree(focus).filter((id) => inScope.has(id)));
-    for (const l of leaves) if (l.orgId && set.has(l.orgId)) rows.push(l);
-  } else if (scope.sub) {
-    for (const l of leaves) if (l.orgId === scope.orgId) rows.push(l);
-    for (const c of childrenOf(scope.orgId)) {
-      const set = new Set(subtree(c.id).filter((id) => inScope.has(id)));
-      const ls = leaves.filter((l) => l.orgId && set.has(l.orgId));
-      if (!ls.length) continue;
-      rows.push(
-        ls.length === 1
-          ? ls[0]
-          : {
-              key: c.id,
-              orgId: c.id,
-              label: orgName(c.id),
-              before: nullableSum(ls.map((l) => l.before)),
-              adjust: nullableSum(ls.map((l) => l.adjust)),
-              after: nullableSum(ls.map((l) => l.after)),
-              expandable: true,
-              layer: false,
-            },
-      );
     }
-    if (layer) rows.push(layer);
-  } else {
-    for (const l of leaves) if (l.orgId === scope.orgId) rows.push(l);
-    if (layer) rows.push(layer);
+  const before = recv - pay;
+  const adjust = innerPay - innerRecv;
+  return { before, adjust, after: before + adjust, recv, pay, innerRecv, innerPay, n };
+}
+
+
+/** 经营现金流卡片、下钻合计与总览共用：当前筛选范围的抵消后金额。 */
+export function operatingCashFlow(scope: Pick<Scope, "orgId" | "sub" | "asOf">) {
+  const period = ocfPeriod(scope.asOf);
+  if (!period || !flowCoverage(period.from, period.to).covered) return { value: null, period };
+  return { value: ocfOf(scopeOrgIds(scope), period.from, period.to).after, period };
+}
+
+/**
+ * 按管理组织上下级展开：本级一行，各直属单位（含其下级）各一行，末行合计；
+ * 进入某单位后展示该单位本级及其直属单位。行与行不重叠，合计等于各行之和。
+ */
+export function cashElimination(scope: Scope, focus: string | null) {
+  const period = ocfPeriod(scope.asOf);
+  const periodLabel = period?.label ?? "未取得完整累计月份";
+  if (!period || !flowCoverage(period.from, period.to).covered)
+    return { period: periodLabel, rows: [] as ElimRow[], covered: false };
+  const inScope = new Set(scopeOrgIds(scope));
+  const root = focus && inScope.has(focus) && focus !== scope.orgId ? focus : scope.orgId;
+  const expand = scope.sub || root !== scope.orgId;
+  const row = (key: string, orgId: string, label: string, ids: string[], expandable: boolean): ElimRow => {
+    const v = ocfOf(ids, period.from, period.to);
+    return { key, orgId, label, before: v.before, adjust: v.adjust, after: v.after, expandable, layer: false };
+  };
+  const rows: ElimRow[] = [];
+  if (!expand) {
+    rows.push(row(root, root, orgDisplayName(root), [root], false));
+    return { period: periodLabel, rows, covered: true };
   }
-  return { report, period, rows };
+  rows.push(row(`${root}-self`, root, `${orgDisplayName(root)}本级`, [root], false));
+  for (const c of childrenOf(root)) {
+    if (!inScope.has(c.id)) continue;
+    const ids = subtree(c.id).filter((id) => inScope.has(id));
+    rows.push(row(c.id, c.id, orgDisplayName(c.id), ids, ids.length > 1));
+  }
+  rows.push({
+    key: "TOTAL",
+    orgId: null,
+    label: "合计",
+    before: sum(rows, (r) => r.before ?? 0),
+    adjust: sum(rows, (r) => r.adjust ?? 0),
+    after: sum(rows, (r) => r.after ?? 0),
+    expandable: false,
+    layer: false,
+    total: true,
+  });
+  return { period: periodLabel, rows, covered: true };
+}
+
+/** 下钻“返回上一级”的目标：上一级仍在当前范围内且不是范围根时返回上一级，否则回到顶层。 */
+export function focusParent(scope: Scope, focus: string): string | null {
+  const parent = db.orgs.find((o) => o.id === focus)?.parentId ?? null;
+  return parent && parent !== scope.orgId && scopeOrgIds(scope).includes(parent) ? parent : null;
 }
 
 /* ---------------- 逾期未付款 ---------------- */
@@ -567,6 +612,14 @@ export function payableCoverage(asOf: string) {
   const ledger = payableLedgerDate();
   return { ledger, covered: !!ledger && asOf <= ledger };
 }
+
+/** 企业性质筛选项；性质只取供应商主数据，不按是否中小企业推断，也不把非国企一律视为民营。 */
+export const NATURES = ["国企", "民营", "外资", "未提供"] as const;
+
+const supplierByName = new Map(db.supplierMaster.map((m) => [m.name, m]));
+export const natureOf = (supplier: string): string => supplierByName.get(supplier)?.nature ?? "未提供";
+const natureSourceOf = (supplier: string): string | null =>
+  supplierByName.get(supplier)?.natureSource ?? "供应商主数据未收录";
 
 export interface OverdueRow {
   id: string;
@@ -607,8 +660,8 @@ export function overdueRows(orgIds: string[], asOf: string): OverdueRow[] {
         id: inst.id,
         orgId: o.orgId,
         creditor: o.supplier,
-        nature: o.creditorNature ?? "未提供",
-        natureRaw: o.creditorNatureRaw ?? null,
+        nature: natureOf(o.supplier),
+        natureRaw: natureSourceOf(o.supplier),
         matter: inst.label,
         due: inst.due,
         overdue,
@@ -624,7 +677,7 @@ export function overdueRows(orgIds: string[], asOf: string): OverdueRow[] {
 
 export function overdueSummary(rows: OverdueRow[], nature: string) {
   const overdue = rows.filter((r) => r.overdue != null && r.overdue > 0);
-  const shown = nature === "国企" || nature === "民营" || nature === "未提供" ? overdue.filter((r) => r.nature === nature) : overdue;
+  const shown = (NATURES as readonly string[]).includes(nature) ? overdue.filter((r) => r.nature === nature) : overdue;
   const conv = shown.filter((r) => r.overdueCny != null);
   return {
     shown,

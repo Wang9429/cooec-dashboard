@@ -11,8 +11,14 @@ import {
   bucketKey,
   cashElimination,
   CCY_NAME,
+  NATURES,
+  OCF_BASIS,
+  accountUsage,
   ccyLabel,
   concentration,
+  focusParent,
+  isSupplement,
+  operatingCashFlow,
   distribution,
   flowAccounts,
   flowCoverage,
@@ -30,16 +36,23 @@ import {
 } from "@/lib/funds";
 import { monthEndLabel, monthLabel, orgDisplayName, reportScope, reportWindow, scopeOrgIds, subtree, windowComplete, windowLabel } from "@/lib/org";
 import { usePatchParams, useParam, useScope } from "@/lib/scope";
-import { Sheet } from "../overlays";
+import { Modal, Sheet } from "../overlays";
 import { Chip, Empty, Segmented } from "../ui";
+
+const supPayables = new Set(
+  db.payables.filter((o) => o.syn === db.supBatch).flatMap((o) => o.installments.map((i) => i.id)),
+);
+const isSupplementPayable = (id: string) => supPayables.has(id);
 import { BarDist, RingDist } from "./charts";
 import {
   BalanceUnits,
   ElimTable,
   FlowAccounts,
   FlowUnits,
+  DocDetail,
   MetricRows,
   Pager,
+  SupTag,
   TxTable,
   metricText,
   wanText,
@@ -253,6 +266,7 @@ export function FundsPage() {
   const [fadj] = useParam("fadj");
   const [fbankorg] = useParam("fbankorg");
   const [fbankself] = useParam("fbankself");
+  const [fdoc] = useParam("fdoc");
 
   const tab = ftab === "flow" || ftab === "day" ? "flow" : ftab === "due" || ftab === "sme" ? "due" : "bank";
   const dim: Dim = DIMENSIONS.some((d) => d.value === fdim) ? (fdim as Dim) : "institution";
@@ -292,10 +306,11 @@ export function FundsPage() {
       if (fbankorg) p.fbankorg = null;
       if (fbankself) p.fbankself = null;
       if (fduehist) p.fduehist = null;
+      if (fdoc) p.fdoc = null;
     }
     if (stale) p.fkey = null;
     if (Object.keys(p).length) patch(p);
-  }, [scopeKey, patch, fkey, pick, fflow, ftx, fdetail, fadj, ffocus, fbankorg, fbankself, fduehist]);
+  }, [scopeKey, patch, fkey, pick, fflow, ftx, fdetail, fadj, ffocus, fbankorg, fbankself, fduehist, fdoc]);
 
   const filtered = pick ? acctRows.filter((r) => bucketKey(r, dim) === pick) : acctRows;
   const noSnapshot = filtered.length > 0 && filtered.every((r) => !r.snapshot);
@@ -357,9 +372,10 @@ export function FundsPage() {
   const mOp = m("opProfit", "万元");
   const mAssets = m("assets", "万元");
   const mLiab = m("liab", "万元");
-  const mOcf = m("opCash", "万元");
-  const elim = rs ? cashElimination(rs, ffocus || null) : null;
+  const ocf = operatingCashFlow(scope);
+  const elim = ocf.period ? cashElimination(scope, ffocus || null) : null;
   const sheetOpen = !!(fmetric || felim === "1");
+  const quotaWan = conc.quota ? wanText(conc.quota.amount) : "—";
   const monthText = w && windowComplete(w) ? windowLabel(w).replace(/累计$/, "") : w ? monthLabel(w.month) : "—";
   const cumNote = w && windowComplete(w) ? windowLabel(w) : w ? "累计不完整" : "未取得";
   const endNote = w ? monthEndLabel(w.end) : "未取得";
@@ -454,13 +470,13 @@ export function FundsPage() {
               </span>
             </div>
           </div>
-          <div data-testid="fund-m-conc" className={CARD}>
-            <CardHead title="资金集中度" note="总部" />
+          <div data-testid="fund-m-conc" className={CARD} title={conc.quota?.agreement}>
+            <CardHead title="资金集中度" note="海工整体" />
             <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-              <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]">
-                {conc.missing || conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
+              <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
+                {conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
               </span>
-              {conc.missing || conc.rate == null ? null : (
+              {conc.rate == null ? null : (
                 <span data-unit="%" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-[#5c6f88]">
                   %
                 </span>
@@ -469,8 +485,21 @@ export function FundsPage() {
             <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[#e6eef6]" aria-hidden="true">
               <span
                 className="block h-1 rounded-full bg-[#0E8A84]"
-                style={{ width: `${conc.missing || conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
+                style={{ width: `${conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
               />
+            </span>
+            <span className="mt-1.5 block text-[12px] leading-4 text-[#5c6f88]" data-testid="fund-conc-parts">
+              <span className="block whitespace-nowrap">
+                财务公司存款 <span className="num text-[#17325c]">{wanText(conc.balance)}</span>
+              </span>
+              <span className="block whitespace-nowrap">
+                存款限额 <span className="num text-[#17325c]">{quotaWan}</span>
+              </span>
+              {conc.quota ? (
+                <span className="-ml-1 block whitespace-nowrap">
+                  <SupTag /> 限额配置
+                </span>
+              ) : null}
             </span>
           </div>
         </div>
@@ -489,15 +518,18 @@ export function FundsPage() {
           </div>
         </div>
         <div className={CARD}>
-          <CardHead title="经营现金流" note={cumNote} />
+          <CardHead title="经营现金流" note={ocf.period?.label ?? cumNote} />
           <div className="mt-1">
             <SmallMetric
               testId="fund-m-ocf"
               label="经营活动现金流净额"
-              value={metricText(mOcf)}
+              value={wanText(ocf.value)}
               unit="万元"
-              onClick={() => rs && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
+              onClick={() => ocf.period && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
             />
+            <p className="mt-1 text-[12px] text-[#6a7891]" data-testid="fund-ocf-basis">
+              {OCF_BASIS}
+            </p>
           </div>
         </div>
       </section>
@@ -541,12 +573,7 @@ export function FundsPage() {
               size="sm"
               value={fpay || "all"}
               onChange={(v) => patch({ fpay: v === "all" ? null : v })}
-              items={[
-                { value: "all", label: "全部企业" },
-                { value: "国企", label: "国企" },
-                { value: "民营", label: "民营" },
-                { value: "未提供", label: "未提供" },
-              ]}
+              items={[{ value: "all", label: "全部企业" }, ...NATURES.map((n) => ({ value: n, label: n }))]}
             />
           ) : null}
         </header>
@@ -614,14 +641,15 @@ export function FundsPage() {
                 <div className="overflow-x-hidden">
                   <table className="w-full table-fixed text-sm" data-testid="fund-account-table">
                     <colgroup>
-                      <col className="w-[12%]" />
-                      <col className="w-[20%]" />
                       <col className="w-[11%]" />
-                      <col className="w-[13%]" />
-                      <col className="w-[8%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[9%]" />
                       <col className="w-[11%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[9%]" />
                       <col className="w-[13%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[11%]" />
                     </colgroup>
                     <thead className="bg-[#f7fafd] text-xs text-[#5b6b85]">
                       <tr className="border-b border-[#e6eef6]">
@@ -640,7 +668,8 @@ export function FundsPage() {
                         <th className="px-2 py-2 text-left font-medium">账户</th>
                         <th className="px-2 py-2 text-left font-medium">账号</th>
                         <th className="px-2 py-2 text-left font-medium">开户行</th>
-                        <th className="px-2 py-2 text-left font-medium">类型</th>
+                        <th className="px-2 py-2 text-left font-medium">账户类型</th>
+                        <th className="px-2 py-2 text-left font-medium">账户用途</th>
                         <th className="px-2 py-2 text-left font-medium">币种</th>
                         <th className="px-2 py-2 text-right leading-tight font-medium" title="原币单位，不折成万元">
                           <span className="block">原币余额</span>
@@ -670,8 +699,9 @@ export function FundsPage() {
                             </span>
                           </td>
                           <td className="overflow-hidden px-2">
-                            <span className="block truncate text-[#17325c]" title={r.acc.name}>
-                              {r.acc.name}
+                            <span className="flex min-w-0 items-center text-[#17325c]" title={r.acc.name}>
+                              <span className="truncate">{r.acc.name}</span>
+                              {isSupplement(r.acc) ? <SupTag /> : null}
                             </span>
                           </td>
                           <td className="overflow-hidden px-2">
@@ -686,6 +716,11 @@ export function FundsPage() {
                           </td>
                           <td className="overflow-hidden px-2">
                             <span className="block truncate">{r.acc.acctType ?? "未分类"}</span>
+                          </td>
+                          <td className="overflow-hidden px-2">
+                            <span className="block truncate" title={accountUsage(r.acc)}>
+                              {accountUsage(r.acc)}
+                            </span>
                           </td>
                           <td className="overflow-hidden px-2">
                             <span className="block truncate">{ccyLabel(r.acc.ccy)}</span>
@@ -726,7 +761,7 @@ export function FundsPage() {
                   total === 0 ? (
                     <Empty text="该期间没有收付款" />
                   ) : ftx ? (
-                    <TxTable rows={slice(txRows)} />
+                    <TxTable rows={slice(txRows)} onDoc={(id) => patch({ fdoc: id })} />
                   ) : fflow ? (
                     <FlowAccounts rows={slice(accFlows.accounts)} onOpen={(id) => patch({ ftx: id })} />
                   ) : (
@@ -741,15 +776,14 @@ export function FundsPage() {
             {tab === "due" && (
               <div data-testid="fund-due">
                 {cover.covered ? (
-                  <p className="mb-1 text-xs text-[#5b6b85]">
-                    截至 {scope.asOf} · 收款企业不限中小企业 · 逾期未付款 {wanText(due.total)} 万元
-                    {due.missingFx ? ` · ${due.missingFx} 笔未取得折人民币，未按零计入` : ""}
-                    {due.missingDue ? ` · ${due.missingDue} 笔缺少到期日，未计入逾期` : ""}
-                    {due.notDue ? " · 未到期应付款不计入" : ""}
+                  <p className="mb-1 text-xs text-[#5b6b85]" data-testid="fund-due-summary">
+                    截至 {scope.asOf} · 逾期未付款 {wanText(due.total)} 万元
+                    {due.missingFx ? ` · ${due.missingFx} 笔未取得折人民币` : ""}
+                    {due.missingDue ? ` · ${due.missingDue} 笔缺少应付日期，未计入逾期` : ""}
                   </p>
                 ) : (
                   <div className="mb-1 space-y-1 text-xs leading-5 text-[#5b6b85]" data-testid="fund-due-coverage">
-                    <p>所选日逾期未付款 — 。未取得该日应付台账，不沿用其他日期的金额。</p>
+                    <p>未取得所选日应付台账。</p>
                     {cover.ledger ? (
                       <button type="button" className="text-[#2457a7]" onClick={() => patch({ fduehist: showHist ? null : "1" })}>
                         {showHist ? "返回所选日" : `查看台账日 ${cover.ledger}`}
@@ -757,7 +791,7 @@ export function FundsPage() {
                     ) : null}
                     {showHist ? (
                       <p>
-                        下表按台账日 {cover.ledger} 计算，逾期未付款 {wanText(due.total)} 万元，不是所选日 {scope.asOf} 的结果。
+                        按台账日 {cover.ledger} 计算：逾期未付款 {wanText(due.total)} 万元。
                       </p>
                     ) : null}
                   </div>
@@ -772,11 +806,7 @@ export function FundsPage() {
                         <th className="py-1 text-left font-medium">业务标识</th>
                         <th className="w-[12%] py-1 text-left font-medium">应付日期</th>
                         <th className="w-[14%] py-1 text-right leading-tight font-medium">逾期未付款（万元）</th>
-                        <th className="w-[8%] py-1 text-right font-medium">逾期天数</th>
-                        <th className="w-[16%] px-2 py-1 text-right leading-tight font-medium">
-                          <span className="block">原币金额</span>
-                          <span className="block font-normal">原币单位</span>
-                        </th>
+                        <th className="w-[9%] py-1 text-right font-medium">逾期天数</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -785,18 +815,13 @@ export function FundsPage() {
                           <td className="truncate pr-2">{orgDisplayName(r.orgId)}</td>
                           <td className="truncate pr-2" title={r.natureRaw ?? ""}>
                             {r.creditor}
+                            {isSupplementPayable(r.id) ? <SupTag /> : null}
                           </td>
                           <td>{r.nature}</td>
                           <td className="truncate pr-2">{r.matter}</td>
                           <td className="num">{r.due ?? "—"}</td>
                           <td className="num text-right">{wanText(r.overdueCny)}</td>
                           <td className="num text-right">{r.days == null ? "—" : r.days}</td>
-                          <td
-                            className="num truncate px-2 text-right"
-                            title={`${ccyLabel(r.ccy)} ${r.overdue == null ? "—" : fmt(r.overdue, 2)} ${CCY_NAME[r.ccy] ?? r.ccy}`}
-                          >
-                            {ccyLabel(r.ccy)} {r.overdue == null ? "—" : fmt(r.overdue, 2)}
-                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -818,7 +843,11 @@ export function FundsPage() {
         title={felim === "1" ? "经营活动现金流净额" : (METRIC_TITLE[fmetric] ?? "明细")}
         headerExtra={
           felim === "1" && ffocus ? (
-            <button type="button" className={`mt-1 text-sm text-[#2457a7] ${FOCUS}`} onClick={() => patch({ ffocus: null })}>
+            <button
+              type="button"
+              className={`mt-1 text-sm text-[#2457a7] ${FOCUS}`}
+              onClick={() => patch({ ffocus: focusParent(scope, ffocus) })}
+            >
               返回上一级
             </button>
           ) : null
@@ -827,8 +856,7 @@ export function FundsPage() {
         {fmetric === "balance" && (
           <div>
             <p className="my-2 text-xs text-[#5b6b85]">
-              资金余额 {bal.missing ? "未取得该日日终余额" : wanText(bal.balance)}{" "}
-              万元。本级与直属单位按账户归属拆开。查看账户只筛选下方列表，不改变上方指标。
+              资金余额 {bal.missing ? "—" : wanText(bal.balance)} 万元
             </p>
             <BalanceUnits
               rows={balanceUnitRows}
@@ -840,20 +868,22 @@ export function FundsPage() {
           <MetricRows
             metric={reportMetric(fmetric as ReportMetricKey, rs)}
             rows={reportMetricRows(fmetric as ReportMetricKey, rs)}
-            caption=" 各单位取各自报表，不把上方数值复制到下级，也不把各单位比例平均。"
           />
         )}
         {fmetric !== "balance" && METRIC_KEYS.includes(fmetric as ReportMetricKey) && !rs && <Empty text="未取得截至该日已结束的报表" />}
         {felim === "1" && elim && (
           <ElimTable
             rows={elim.rows}
-            head={`${elim.report || "当前管理组织"} · ${elim.period} · 金额单位：万元${ffocus ? ` · 当前：${orgDisplayName(ffocus)}` : ""}`}
-            note="部分单位数据未提供，以“—”显示。"
+            head={`${OCF_BASIS} · ${elim.period} · 金额单位：万元${ffocus ? ` · 当前：${orgDisplayName(ffocus)}` : ""}`}
             onOpen={(id) => patch({ ffocus: id })}
+            empty={elim.covered ? undefined : "未取得该期间资金单据"}
           />
         )}
-        {felim === "1" && !elim && <Empty text="未取得截至该日已结束的报表" />}
+        {felim === "1" && !elim && <Empty text="未取得完整累计月份" />}
       </Sheet>
+      <Modal open={!!fdoc} onOpenChange={(o) => !o && patch({ fdoc: null })} title="单据明细" className="max-w-lg sm:max-w-lg">
+        {fdoc ? <DocDetail txId={fdoc} /> : null}
+      </Modal>
     </div>
   );
 }

@@ -22,6 +22,10 @@ const FIXED: Record<string, string> = {
   "人民币 CNY": "#2F6FE4",
   "美元 USD": "#3DDBD0",
   "欧元 EUR": "#7EB6FF",
+  人民币: "#2F6FE4",
+  美元: "#3DDBD0",
+  加元: "#7EB6FF",
+  其他: "#8FD3FF",
 };
 
 export function bucketColor(key: string): string {

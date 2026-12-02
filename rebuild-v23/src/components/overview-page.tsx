@@ -5,8 +5,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { fmt, fmtWan, toWan } from "@/lib/format";
 import {
   balanceSummary,
+  OCF_BASIS,
   concentration,
   distribution,
+  operatingCashFlow,
   accountRows,
   overdueRows,
   overdueSummary,
@@ -382,7 +384,7 @@ export function OverviewPage() {
   const rs = reportScope(scope);
   const profit: ReportMetric | null = rs ? reportMetric("totalProfit", rs) : null;
   const lev: ReportMetric | null = rs ? reportMetric("lev", rs) : null;
-  const ocf: ReportMetric | null = rs ? reportMetric("opCash", rs) : null;
+  const ocf = operatingCashFlow(scope);
   const period = w && windowComplete(w) ? windowLabel(w).replace(/累计$/, "") : w ? "未取得完整累计月份" : "未取得";
   const conc = concentration(scope.asOf);
   const cover = payableCoverage(scope.asOf);
@@ -542,6 +544,7 @@ export function OverviewPage() {
           <div className="border-t border-[#e7eef6] pt-1.5">
             <div className="text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }}>
               财务报表期 {period}
+              <span data-testid="ov-fund-ocf-basis"> · 经营现金流为{OCF_BASIS}</span>
             </div>
             <div className="mt-1 grid grid-cols-3 gap-3">
               <div data-testid="ov-fund-profit">
@@ -564,22 +567,23 @@ export function OverviewPage() {
               <div data-testid="ov-fund-ocf">
                 <Label>经营活动现金流净额 · 累计</Label>
                 <div className="mt-1">
-                  <Num value={wanText(ocf)} unit="万元" color="#17325c" size="var(--ov-aux)" />
+                  <Num value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))} unit="万元" color="#17325c" size="var(--ov-aux)" />
                 </div>
               </div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4 border-t border-[#e7eef6] pt-1.5">
-            <div className="flex items-baseline justify-between gap-2" data-testid="ov-fund-conc">
-              <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
-                总部资金集中度
-              </span>
-              <Num
-                value={conc.missing || conc.rate == null ? "—" : fmt(conc.rate * 100, 2)}
-                unit="%"
-                color="#17325c"
-                size="var(--ov-foot)"
-              />
+            <div data-testid="ov-fund-conc">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+                  资金集中度 · 海工整体
+                </span>
+                <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#17325c" size="var(--ov-foot)" />
+              </div>
+              <Meta testId="ov-fund-conc-parts">
+                存款 {conc.balance == null ? "—" : fmtWan(toWan(conc.balance))} · 限额{" "}
+                {conc.quota ? fmtWan(toWan(conc.quota.amount)) : "—"} 万元
+              </Meta>
             </div>
             <div data-testid="ov-fund-due">
               <div className="flex items-baseline justify-between gap-2">
