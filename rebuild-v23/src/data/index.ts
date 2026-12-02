@@ -1,0 +1,37 @@
+import { seed } from "./seed";
+
+export const db = {
+  meta: seed.meta,
+  orgs: seed.orgs,
+  reports: seed.reports,
+  reportRules: seed.reportRules,
+  flows: seed.flows,
+  balances: seed.balances,
+  reportExtras: seed.reportExtras,
+  laborPoints: seed.laborPoints,
+  cashElimLines: seed.cashElimLines,
+  fx: seed.fx,
+  accounts: seed.accounts,
+  accountBalances: seed.accountBalances,
+  restrictions: seed.restrictions,
+  transactions: seed.transactions,
+  payables: seed.scenes.smeObligations,
+  sources: seed.sources,
+  invProjects: seed.invProjects,
+  invStages: seed.invStages,
+  invPlans: seed.invPlans,
+  invCompletions: seed.invCompletions,
+  handovers: seed.handovers,
+  invGuidance: seed.invGuidance,
+  engProjects: seed.engProjects,
+  intlRevenue: seed.intlRevenue,
+  intlRevPlans: seed.intlRevPlans,
+  intlAwards: seed.intlAwards,
+  intlAwardTargets: seed.intlAwardTargets,
+  pmProjects: seed.pmProjects,
+  pmContracts: seed.pmContracts,
+  pmInvoices: seed.pmInvoices,
+  pmReceipts: seed.pmReceipts,
+};
+
+export type Db = typeof db;

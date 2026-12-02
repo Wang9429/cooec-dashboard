@@ -1,0 +1,374 @@
+export type OrgType = "总部" | "二级单位" | "三级单位" | "分支机构";
+
+export interface Org {
+  id: string;
+  parentId: string | null;
+  name: string;
+  type: OrgType;
+  validFrom?: string;
+}
+
+export interface Source {
+  id: string;
+  system: string;
+  recordNo?: string;
+  bizDate?: string;
+  version?: string;
+  publishDate?: string;
+  batch?: string;
+}
+
+export interface Report {
+  id: string;
+  name: string;
+  basis: "consolidated" | "individual";
+  entityId: string;
+}
+
+export interface ReportRule {
+  orgId: string;
+  sub: boolean | "any";
+  reportId: string;
+  note: string;
+}
+
+export interface FlowRecord {
+  reportId: string;
+  month: string;
+  values: Record<"revenue" | "opProfit" | "netProfit" | "opCashFlow" | "opCost", number>;
+  src: string;
+}
+
+export interface BalanceRecord {
+  reportId: string;
+  date: string;
+  values: Record<
+    "totalAssets" | "totalLiab" | "currentAssets" | "currentLiab" | "cash" | "interestDebt" | "netAssets",
+    number
+  >;
+  src: string;
+}
+
+export interface ReportExtra {
+  reportId: string;
+  month: string;
+  totalProfit: number | null;
+  salesCash: number | null;
+  rdExpense: number | null;
+  src: string;
+}
+
+export interface LaborPoint {
+  reportId: string;
+  periodStart: string;
+  periodEnd: string;
+  value: number | null;
+  unit: string;
+  src: string;
+}
+
+export interface FxRate {
+  ccy: string;
+  date: string;
+  rate: number;
+  type: string;
+  syn?: string;
+}
+
+export type AcctType = "基本户" | "一般户" | "专户";
+
+export interface Account {
+  id: string;
+  name: string;
+  orgId: string;
+  entityId: string;
+  bank: string;
+  kind: "bank" | "internal_settlement" | "virtual";
+  ccy: string;
+  purpose: string;
+  poolRole: "collected" | "retained";
+  maskedNo: string;
+  groupId: string;
+  bankNature: "中资行" | "外资行" | null;
+  region: "境内" | "境外" | null;
+  country: string | null;
+  institutionClass: "商业银行" | "财务公司";
+  specialUse: string | null;
+  acctType: AcctType | null;
+  /** 账户用途分类；与账户类型（基本户/一般户/专户）分开维护。 */
+  usage?: string;
+  syn?: string;
+}
+
+export interface AccountBalance {
+  accountId: string;
+  date: string;
+  balance: number;
+  src: string;
+}
+
+export interface Restriction {
+  id: string;
+  accountId: string;
+  fundTag: string;
+  amount: number;
+  type: string;
+  start: string;
+  end: string | null;
+  fullBalance?: boolean;
+  src: string;
+}
+
+export interface Transaction {
+  id: string;
+  accountId: string;
+  date: string;
+  direction: "in" | "out";
+  amount: number;
+  ccy: string;
+  counterparty: string;
+  category: string;
+  status: string;
+  internal: boolean;
+  memo: string;
+  src: string;
+  syn?: string;
+}
+
+export interface Discharge {
+  date: string;
+  amount: number;
+  method: string;
+}
+
+export interface Installment {
+  id: string;
+  label: string;
+  fact: string;
+  due: string | null;
+  amount: number;
+  disputed: number;
+  discharges: Discharge[];
+}
+
+export interface PayableObligation {
+  id: string;
+  orgId: string;
+  entityId: string;
+  supplier: string;
+  scope?: "general";
+  creditorNature?: string | null;
+  creditorNatureRaw?: string | null;
+  ccy?: string;
+  installments: Installment[];
+  src: string;
+  syn?: string;
+}
+
+export interface CashElimLine {
+  id: string;
+  reportId: string;
+  month: string;
+  entityId: string | null;
+  orgId: string | null;
+  label: string;
+  before: number | null;
+  adjust: number | null;
+  after: number | null;
+  src: string;
+}
+
+export interface InvProject {
+  id: string;
+  name: string;
+  orgId: string;
+  type: string;
+  actualStart?: string | null;
+}
+
+export interface InvStage {
+  projectId: string;
+  date: string;
+  stage: string | null;
+  status: string;
+  src: string;
+}
+
+export interface InvPlan {
+  projectId: string;
+  month: string;
+  amount: number;
+  version: string;
+  src: string;
+  effectiveDate?: string;
+}
+
+export interface InvCompletion {
+  projectId: string;
+  month: string;
+  amount: number;
+  src: string;
+}
+
+export interface Handover {
+  projectId: string;
+  inServiceDate: string | null;
+}
+
+export interface InvGuidance {
+  projectId: string;
+  year: string;
+  amount: number;
+  effectiveDate: string;
+  src: string;
+}
+
+export interface EngProject {
+  id: string;
+  name: string;
+  orgId: string;
+}
+
+export interface IntlRevenue {
+  id: string;
+  projectId: string;
+  month: string;
+  amount: number;
+  src: string;
+}
+
+export interface IntlRevPlan {
+  id: string;
+  orgId: string;
+  month: string;
+  amount: number;
+  src: string;
+}
+
+export interface IntlAward {
+  id: string;
+  projectId: string;
+  month: string;
+  amount: number;
+  src: string;
+}
+
+export interface IntlAwardTarget {
+  id: string;
+  orgId: string;
+  year: number;
+  amount: number;
+  src: string;
+}
+
+export interface PmProject {
+  id: string;
+  name: string;
+  orgId: string;
+  status: string;
+  src: string;
+}
+
+export interface PmContract {
+  id: string;
+  projectId: string;
+  total: number;
+  versionDate: string;
+  src: string;
+}
+
+export interface PmInvoice {
+  id: string;
+  contractId: string;
+  date: string;
+  amount: number;
+  src: string;
+}
+
+export interface PmReceipt {
+  id: string;
+  contractId: string;
+  batch: string;
+  versionDate: string;
+  amount: number;
+  src: string;
+}
+
+export interface SeedData {
+  meta: { productName: string; batch: string; nature: string; generatedFor: string };
+  orgs: Org[];
+  reports: Report[];
+  reportRules: ReportRule[];
+  fx: FxRate[];
+  accounts: Account[];
+  accountBalances: AccountBalance[];
+  restrictions: Restriction[];
+  transactions: Transaction[];
+  flows: FlowRecord[];
+  balances: BalanceRecord[];
+  reportExtras: ReportExtra[];
+  laborPoints: LaborPoint[];
+  cashElimLines: CashElimLine[];
+  invProjects: InvProject[];
+  invStages: InvStage[];
+  invPlans: InvPlan[];
+  invCompletions: InvCompletion[];
+  handovers: Handover[];
+  invGuidance: InvGuidance[];
+  engProjects: EngProject[];
+  intlRevenue: IntlRevenue[];
+  intlRevPlans: IntlRevPlan[];
+  intlAwards: IntlAward[];
+  intlAwardTargets: IntlAwardTarget[];
+  pmProjects: PmProject[];
+  pmContracts: PmContract[];
+  pmInvoices: PmInvoice[];
+  pmReceipts: PmReceipt[];
+  scenes: { smeObligations: PayableObligation[] };
+  sources: Record<string, Source>;
+}
+
+/** 金融服务框架协议中的存款限额（合成配置）。 */
+export interface DepositQuota {
+  id: string;
+  agreement: string;
+  amount: number;
+  effective: string;
+  expiry: string | null;
+  src: string;
+  syn: string;
+}
+
+export type NatureCode = "国企" | "民营" | "外资";
+
+/** 供应商主数据中的企业性质（合成）。未登记的供应商视为“未提供”。 */
+export interface SupplierMaster {
+  name: string;
+  nature: NatureCode | null;
+  natureSource: string;
+  syn: string;
+}
+
+export type CashFlowClass = "经营活动" | "投资活动" | "筹资活动";
+
+/** 收款确认单 / 付款确认单（合成）。 */
+export interface FundDoc {
+  id: string;
+  no: string;
+  kind: "收款确认单" | "付款确认单";
+  direction: "in" | "out";
+  bizDate: string;
+  orgId: string;
+  accountId: string;
+  counterparty: string;
+  counterpartyAccount: string;
+  /** 对方为海工内部单位时填管理组织编码；为空表示外部单位。 */
+  counterpartyOrgId: string | null;
+  ccy: string;
+  amount: number;
+  cashFlowClass: CashFlowClass;
+  summary: string;
+  txId: string | null;
+  src: string;
+  syn: string;
+}
