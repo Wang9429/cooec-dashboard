@@ -54,11 +54,11 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
     });
   const state = mix.kind === "na" ? "不适用" : mix.kind === "missing" ? "暂无出资人信息" : null;
   return (
-    <div data-testid="prop-investor-donut" className="flex min-h-0 min-w-0 flex-1 items-center gap-4">
-      <svg
-        viewBox="-18 -18 256 256"
-        className="h-[188px] w-[188px] shrink-0 overflow-visible min-[1440px]:h-[214px] min-[1440px]:w-[214px]"
-      >
+    <div
+      data-testid="prop-investor-donut"
+      className="flex min-h-0 min-w-0 flex-1 items-center justify-center gap-4 py-1 min-[1440px]:gap-6 min-[1800px]:gap-9"
+    >
+      <svg viewBox="16 16 188 188" className="aspect-square h-full max-h-[264px] min-h-0 min-w-0 shrink">
         {state ? (
           <>
             <circle cx="110" cy="110" r="78" fill="none" stroke="#e6edf6" strokeWidth="28" />
@@ -78,21 +78,21 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
                 </g>
               );
             })}
-            <text x="110" y="116" textAnchor="middle" className="fill-[#3e4f6d] text-[15px] font-medium" data-testid="prop-investor-center">
-              出资构成
-            </text>
           </>
         )}
       </svg>
       {parts.length > 0 && (
-        <ul data-testid="prop-investor-legend" className="min-w-0 flex-1 space-y-1.5 text-[13px] text-[#3e4f6d]">
+        <ul
+          data-testid="prop-investor-legend"
+          className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-2 text-[13px] text-[#3e4f6d] min-[1800px]:gap-y-2.5 min-[1800px]:text-[14px]"
+        >
           {parts.map((p) => (
-            <li key={p.key} className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
+            <li key={p.key} className="col-span-3 grid grid-cols-subgrid items-center">
+              <span className="size-2.5 rounded-full" style={{ background: p.color }} />
               <span className="truncate" title={p.label}>
                 {p.label}
               </span>
-              <span className="num ml-auto pl-2 text-[#17325c]">{pct(p.percent)}</span>
+              <span className="num pl-3 text-right text-[#17325c]">{pct(p.percent)}</span>
             </li>
           ))}
         </ul>

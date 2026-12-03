@@ -329,7 +329,22 @@ async function main() {
           leftShare: Math.round((lb.width / up.width) * 1000) / 10,
           sameHeight: Math.abs(lb.height - rb.height) < 1 && Math.abs(lb.top - rb.top) < 1,
           subject: (document.querySelector('[data-testid="prop-investor-subject"]') as HTMLElement | null)?.innerText.trim() ?? "",
-          center: (document.querySelector('[data-testid="prop-investor-center"]') as HTMLElement | null)?.textContent ?? "",
+          layout: (() => {
+            const box = (left.querySelector('[data-testid="prop-investor-donut"]') as HTMLElement).getBoundingClientRect();
+            const ring = Math.min(svg.width, svg.height) * (184 / 188);
+            const ringLeft = svg.left + (svg.width - ring) / 2;
+            const lg = left.querySelector('[data-testid="prop-investor-legend"]')?.getBoundingClientRect();
+            const names = legend.map((li) => li.children[1].getBoundingClientRect());
+            const pcts = legend.map((li) => li.children[2].getBoundingClientRect());
+            return {
+              ring: Math.round(ring),
+              boxH: Math.round(box.height),
+              sideGap: lg ? [Math.round(ringLeft - box.left), Math.round(box.right - lg.right)] : [],
+              nameGap: names.length ? Math.round(Math.min(...names.map((n, i) => pcts[i].left - n.right))) : 0,
+              nameLeft: new Set(names.map((n) => Math.round(n.left))).size,
+              pctRight: new Set(pcts.map((n) => Math.round(n.right))).size,
+            };
+          })(),
           state: (document.querySelector('[data-testid="prop-investor-state"]') as HTMLElement | null)?.textContent ?? "",
           legend: legend.map((li) => li.innerText.replace(/\s+/g, " ").trim()),
           arcs: [...left.querySelectorAll("path[data-investor]")].map((p) => `${p.getAttribute("data-investor")}:${p.getAttribute("data-full")}:${(p as SVGPathElement).getAttribute("fill")}`),
@@ -373,11 +388,17 @@ async function main() {
         JSON.stringify(u.legend) === JSON.stringify(legendOf("HQ")) && sum(u.legend) === 100 && u.subject === "海油工程本体 · 数据截至 2026-06-30" && !u.overlap && !u.clipped,
         `${u.legend.join("、")}；合计 ${sum(u.legend)}%`,
       );
+      const L = u.layout;
+      check(
+        `出资人构成 · ${w}×${h} · 环图按卡片可用高度放大（直径 ≥ 内容区高度 85%），环图与图例整体水平居中；图例名称左对齐、比例右对齐，两者最小间距不超过 16px`,
+        L.ring >= L.boxH * 0.85 && Math.abs(L.sideGap[0] - L.sideGap[1]) <= 4 && L.nameLeft === 1 && L.pctRight === 1 && L.nameGap <= 16,
+        `环图直径 ${L.ring}px／内容区高 ${L.boxH}px；左右留白 ${L.sideGap.join("／")}px；名称与比例最小间距 ${L.nameGap}px`,
+      );
     }
     const u = await upper();
     check(
-      "出资人构成 · 环图中心为「出资构成」，环内无百分比文字；左侧不再显示全资企业等关系图例",
-      u.center === "出资构成" && u.svgText.length === 1 && RELS.every((r) => !u.leftText.includes(r)),
+      "出资人构成 · 环图中心留空，环内无任何文字；左侧不再显示全资企业等关系图例",
+      u.svgText.length === 0 && !u.leftText.includes("出资构成") && RELS.every((r) => !u.leftText.includes(r)),
       `环图文字 ${u.svgText.join("、")}`,
     );
     check(
