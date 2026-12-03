@@ -720,7 +720,7 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
   const ma1 = mix("ORG-A1");
   const md = mix("ORG-D");
   check(
-    "出资人 · 按组织自身法人主体取数：A=所属法人A（本体 100%）；A1=所属法人A1（所属法人A 100%），不并入代管的投资公司A；D=本体 70%+外部股东丁 30%",
+    "出资人 · 按组织自身法人主体取数：A=所属法人A（本体 100%）；A1=所属法人A1（所属法人A 100%），不并入代管的所属企业A；D=本体 70%+外部股东丁 30%",
     ma.kind === "ok" && ma.entityId === "LE-A" && ma.rows.length === 1 && ma.rows[0].percent === 100 &&
       ma1.kind === "ok" && ma1.entityId === "LE-A1" && ma1.rows.length === 1 && ma1.rows[0].name === "所属法人A" &&
       md.kind === "ok" && md.rows.map((r) => r.percent).join() === "70,30",

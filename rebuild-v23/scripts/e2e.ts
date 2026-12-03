@@ -387,7 +387,7 @@ async function main() {
     );
     const cases: [string, string, (x: Awaited<ReturnType<typeof upper>>) => boolean, string][] = [
       ["ORG-A", "所属单位A：左侧为所属法人A（海油工程本体 100%，整环单色），右侧 4 户", (x) => x.subject.startsWith("所属法人A ·") && x.arcs.length === 1 && x.arcs[0].includes(":1:") && x.total === "4", ""],
-      ["ORG-A1", "下属三级单位A1：左侧为所属法人A1（所属法人A 100%），不并入代管的投资公司A；右侧 2 户", (x) => x.subject.startsWith("所属法人A1 ·") && x.legend.join() === "所属法人A 100.00%" && x.total === "2", ""],
+      ["ORG-A1", "下属三级单位A1：左侧为所属法人A1（所属法人A 100%），不并入代管的所属企业A；右侧 2 户", (x) => x.subject.startsWith("所属法人A1 ·") && x.legend.join() === "所属法人A 100.00%" && x.total === "2", ""],
       ["ORG-D", "所属单位D：多出资人（海油工程本体 70.00%、外部股东丁 30.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-D")) && sum(x.legend) === 100 && x.arcs.length === 2, ""],
       ["ORG-F", "所属单位F：多出资人（海油工程本体 51.00%、外部股东戊 49.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-F")) && sum(x.legend) === 100, ""],
       ["ORG-OV", "境外分支机构A2（非法人分支机构）：左侧显示「不适用」，不显示 0%", (x) => x.state === "不适用" && x.legend.length === 0 && x.arcs.length === 0 && !x.leftText.includes("0.00%"), ""],
