@@ -1,4 +1,4 @@
-:HL["/cooec-dashboard/v23/_next/static/chunks/1w6_o4i2ijt-r.css","style"]
+:HL["/cooec-dashboard/v23/_next/static/chunks/3t910ij90m5_b.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"funds","h":96,"c":"$Q2"}]]
-0:{"b":"409c48e1e00cdca9b4a858c3e03e61369defc224","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"qQ3MY-ipc1yXtnhsQuA6O","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
