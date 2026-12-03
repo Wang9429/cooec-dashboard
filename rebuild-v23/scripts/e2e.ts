@@ -206,7 +206,12 @@ async function main() {
     await page.select('select[aria-label="分布维度"]', "ccy");
     await new Promise((r) => setTimeout(r, 250));
     const ccyKeys = await page.$$eval('[data-testid="fund-dist"] ul li button span[title]', (s) => s.map((x) => x.getAttribute("title")));
-    check("账户余额 · 币种维度为人民币／美元／加元／其他", JSON.stringify([...ccyKeys].sort()) === JSON.stringify(["人民币", "其他", "加元", "美元"].sort()), ccyKeys.join("／"));
+    const ringKeys = await page.$$eval('[data-testid="fund-dist"] svg [data-key]', (s) => s.map((x) => x.getAttribute("data-key")));
+    check(
+      "账户余额 · 币种维度图例与环图均按人民币／美元／加元／其他排列，其他在最后",
+      JSON.stringify(ccyKeys) === JSON.stringify(["人民币", "美元", "加元", "其他"]) && JSON.stringify(ringKeys) === JSON.stringify(ccyKeys),
+      `图例 ${ccyKeys.join("／")}；环图 ${ringKeys.join("／")}`,
+    );
     for (const vw of [1280, 1440, 1920]) {
       await page.setViewport({ width: vw, height: vw === 1920 ? 1080 : vw === 1440 ? 900 : 800 });
       await open(page, "/funds/?org=HQ&sub=1&asof=2026-11-13&fdim=ccy&fkey=其他");
@@ -241,6 +246,23 @@ async function main() {
     );
     const all = await text(page, "fund-due-summary");
     const totalOf = (s: string | null) => Number((s?.match(/逾期未付款 ([\d,.]+) 万元/)?.[1] ?? "NaN").replace(/,/g, ""));
+    const creditors: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      creditors.push(...(await page.$$eval('[data-testid="fund-due-table"] tbody tr td:nth-child(2)', (tds) => tds.map((t) => t.getAttribute("title") ?? ""))));
+      const next = await page.$('[data-testid="fund-due-pager"] button:last-of-type:not([disabled])');
+      if (!next) break;
+      await next.click();
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    const shown = [...new Set(creditors)];
+    check(
+      "逾期未付款 · 表格供应商名称为正常企业名称（含海洋工程物资供应商戊、境外工程服务商庚），不含未标注、缺少日期、测试、模拟、合成",
+      creditors.length === 11 &&
+        ["海洋工程物资供应商戊", "境外工程服务商庚"].every((n) => shown.includes(n)) &&
+        shown.every((n) => !/未标注|未知|缺少|日期|测试|模拟|合成|性质|（/.test(n)),
+      shown.join("、"),
+    );
+    await open(page, `/funds/?${q}`);
     const natures = await page.$$eval('[data-testid="fund-due-table"] tbody tr', (trs) => [...new Set(trs.map((t) => t.getAttribute("data-nature")))]);
     const parts: number[] = [];
     const partText: string[] = [];

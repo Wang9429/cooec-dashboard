@@ -3,7 +3,7 @@
  * 用法：npm run validate（失败时退出码为 1）。
  */
 import { db, patchAccount, resolveSuppliers } from "@/data";
-import type { Account } from "@/data/types";
+import type { Account, NatureCode } from "@/data/types";
 import {
   CCY_BUCKETS,
   DIMENSIONS,
@@ -294,8 +294,9 @@ for (const [label, s] of SCOPES) {
   const bal = balanceSummary(s);
   const bucketSum = dist.buckets.reduce((t, b) => t + (b.balance ?? 0), 0);
   check(
-    `币种 · ${label} · 币种分组合计 = 资金余额，分组只有人民币／美元／加元／其他`,
-    near(bucketSum, bal.balance ?? 0) && dist.buckets.every((b) => CCY_BUCKETS.includes(b.key)),
+    `币种 · ${label} · 币种分组合计 = 资金余额，分组只有人民币／美元／加元／其他，按此顺序展示、其他在最后`,
+    near(bucketSum, bal.balance ?? 0) && dist.buckets.every((b) => CCY_BUCKETS.includes(b.key)) &&
+      JSON.stringify(dist.buckets.map((b) => b.key)) === JSON.stringify(CCY_BUCKETS.filter((k) => dist.buckets.some((b) => b.key === k))),
     `分组 ${dist.buckets.map((b) => `${b.key} ${wan(b.balance)}`).join("、")}；余额 ${wan(bal.balance)} 万元`,
   );
 }
@@ -514,6 +515,27 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
       db.supplierMaster.every((m) => !tagged.test(m.name)) &&
       db.payables.every((p) => master.get(p.supplierCode!)?.aliases.includes(p.supplier)),
     [...new Set(rows.map((r) => r.creditor))].join("、"),
+  );
+  const badName = /未标注|未知|缺少|日期|测试|模拟|合成|性质/;
+  check(
+    "企业性质 · 展示名称为正常企业名称，不含未标注、缺少日期、测试、模拟、合成等字样",
+    db.supplierMaster.every((m) => !badName.test(m.name)) && rows.every((r) => !badName.test(r.creditor)),
+    db.supplierMaster.map((m) => m.name).join("、"),
+  );
+  const renamed: [string, string, string, NatureCode][] = [
+    ["GYS-0006", "海洋工程物资供应商戊", "未标注性质供应商", "民营"],
+    ["GYS-0005", "工程技术服务商己", "缺少到期日的民营供应商", "民营"],
+    ["GYS-0002", "境外工程服务商庚", "海外国企供应商", "国企"],
+  ];
+  check(
+    "企业性质 · 名称调整只改主数据展示名称：编码、性质、规模不变，原来源名称仍映射到同一编码",
+    renamed.every(([code, name, old, nature]) => {
+      const m = master.get(code);
+      return m?.name === name && m.nature === nature && m.scale === null && m.aliases.includes(old) &&
+        db.payables.filter((p) => p.supplier === old).every((p) => p.supplierCode === code) &&
+        rows.filter((r) => r.supplierCode === code).every((r) => r.creditor === name);
+    }),
+    renamed.map(([code, name, old]) => `${code} ${old} → ${name}`).join("；"),
   );
   const ghost = resolveSuppliers(
     [{ ...db.payables[0], id: "GHOST", supplier: "主数据未收录供应商" }],

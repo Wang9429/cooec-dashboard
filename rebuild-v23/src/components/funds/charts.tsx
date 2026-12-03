@@ -191,7 +191,7 @@ export function RingDist({ items, dim, selected, onPick }: ChartProps) {
           const mid = full ? -Math.PI / 2 : (a.a0 + a.a1) / 2;
           const on = a.key === selected;
           return (
-            <g key={a.key}>
+            <g key={a.key} data-key={a.key}>
               <path
                 d={arc(110, 110, 58, 96, a.a0, full ? a.a0 + 2 * Math.PI : a.a1)}
                 fill={bucketColor(a.key)}

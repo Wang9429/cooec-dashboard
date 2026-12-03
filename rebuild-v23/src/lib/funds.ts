@@ -308,7 +308,7 @@ export const DIMENSIONS: { value: Dim; label: string }[] = [
 export const CCY_NAME: Record<string, string> = { CNY: "人民币", USD: "美元", EUR: "欧元", CAD: "加元" };
 export const ccyLabel = (ccy: string) => `${CCY_NAME[ccy] ?? ccy} ${ccy}`;
 
-/** 币种分布分组：人民币、美元、加元单列，其余币种归入“其他”。清单仍显示真实币种。 */
+/** 币种分布分组：人民币、美元、加元单列，其余币种归入“其他”，按此固定顺序展示。清单仍显示真实币种。 */
 const CCY_BUCKET: Record<string, string> = { CNY: "人民币", USD: "美元", CAD: "加元" };
 export const CCY_BUCKETS = ["人民币", "美元", "加元", "其他"];
 export const ccyBucket = (ccy: string) => CCY_BUCKET[ccy] ?? "其他";
@@ -361,7 +361,8 @@ export function distribution(rows: AccountRow[], dim: Dim) {
       lines: rs.length,
     };
   });
-  buckets.sort((a, b) => (b.balance ?? -1) - (a.balance ?? -1) || a.key.localeCompare(b.key, "zh"));
+  if (dim === "ccy") buckets.sort((a, b) => CCY_BUCKETS.indexOf(a.key) - CCY_BUCKETS.indexOf(b.key));
+  else buckets.sort((a, b) => (b.balance ?? -1) - (a.balance ?? -1) || a.key.localeCompare(b.key, "zh"));
   return {
     buckets,
     denom,

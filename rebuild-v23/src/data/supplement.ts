@@ -237,11 +237,11 @@ const supplier = (s: SupplierInput): SupplierMaster => ({ ...s, aliases: [s.name
  */
 export const supplierMaster: SupplierMaster[] = [
   supplier({ code: "GYS-0001", name: "海工装备配套公司", aliases: ["海工装备配套公司（国企）"], nature: "国企", scale: null, natureSource: "供应商主数据：国有控股" }),
-  supplier({ code: "GYS-0002", name: "海外国企供应商", nature: "国企", scale: null, natureSource: "供应商主数据：国有控股" }),
+  supplier({ code: "GYS-0002", name: "境外工程服务商庚", aliases: ["海外国企供应商"], nature: "国企", scale: null, natureSource: "供应商主数据：国有控股" }),
   supplier({ code: "GYS-0003", name: "民营船舶服务社", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
   supplier({ code: "GYS-0004", name: "加工服务供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
-  supplier({ code: "GYS-0005", name: "缺少到期日的民营供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
-  supplier({ code: "GYS-0006", name: "未标注性质供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营（Demo 补齐）" }),
+  supplier({ code: "GYS-0005", name: "工程技术服务商己", aliases: ["缺少到期日的民营供应商"], nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
+  supplier({ code: "GYS-0006", name: "海洋工程物资供应商戊", aliases: ["未标注性质供应商"], nature: "民营", scale: null, natureSource: "供应商主数据：民营（Demo 补齐）" }),
   supplier({ code: "GYS-0007", name: "外资海洋装备服务商", aliases: ["外资海洋装备服务商（合成）"], nature: "外资", scale: null, natureSource: "供应商主数据：外商投资" }),
   supplier({ code: "GYS-0008", name: "外资检测认证机构", aliases: ["外资检测认证机构（合成）"], nature: "外资", scale: null, natureSource: "供应商主数据：外商投资" }),
   supplier({ code: "GYS-0009", name: "钢构分包商甲", aliases: ["钢构分包商甲（中小企业）"], nature: "民营", scale: "中小企业", natureSource: "供应商主数据：民营（Demo 补齐）" }),
