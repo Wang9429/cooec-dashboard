@@ -2,11 +2,18 @@
  * 口径校验：直接调用页面使用的查询函数，核对本轮七项要求中的勾稽关系。
  * 用法：npm run validate（失败时退出码为 1）。
  */
-import { db } from "@/data";
+import { db, patchAccount, resolveSuppliers } from "@/data";
+import type { Account } from "@/data/types";
 import {
   CCY_BUCKETS,
+  DIMENSIONS,
+  MISSING_KEYS,
   NATURES,
+  accountCount,
   accountRows,
+  accountUsage,
+  missingDueText,
+  reportMetric,
   balanceSummary,
   bucketKey,
   cashElimination,
@@ -29,7 +36,7 @@ import {
   unitCoverage,
   type OcfContext,
 } from "@/lib/funds";
-import { childrenOf, scopeOrgIds, subtree, type Scope } from "@/lib/org";
+import { childrenOf, reportScope, scopeOrgIds, subtree, type Scope } from "@/lib/org";
 
 const results: { ok: boolean; name: string; detail: string }[] = [];
 const near = (a: number | null | undefined, b: number | null | undefined, eps = 0.005) =>
@@ -304,14 +311,157 @@ for (const [label, s] of SCOPES) {
   );
 }
 
+/* ---------- 3. 账户分类完整性 ---------- */
+{
+  const banks = db.accounts.filter((a) => a.kind === "bank");
+  const gaps = banks.filter(
+    (a) =>
+      !a.institutionClass ||
+      !a.region ||
+      !a.acctType ||
+      (a.region === "境外" && !a.country) ||
+      (a.institutionClass === "商业银行" && !a.bankNature) ||
+      (MISSING_KEYS as readonly string[]).includes(accountUsage(a)),
+  );
+  check(
+    "账户分类 · 每个银行账户的开户机构类别、境内外、账户类型、账户用途、境外开户地区、银行性质均已登记",
+    gaps.length === 0,
+    gaps.length ? gaps.map((a) => a.id).join("、") : `${banks.length} 条账户记录`,
+  );
+  const j = db.accounts.find((a) => a.id === "ACC-J-1");
+  check(
+    "账户分类 · 分公司J结算户从主数据补齐：境内、中国、基本户",
+    j?.region === "境内" && j.country === "中国" && j.acctType === "基本户",
+  );
+  const kept = patchAccount({ region: "境外", acctType: "专户" } as Account, { region: "境内", acctType: "基本户" });
+  check("账户分类 · 主数据补齐只填空字段，不覆盖已有分类", kept.region === "境外" && kept.acctType === "专户");
+  const party = ["ACC-HQ-PARTY", "ACC-HQ-UNION", "ACC-HQ-YOUTH", "ACC-A-PARTY"].map((id) => db.accounts.find((a) => a.id === id)!);
+  check(
+    "账户分类 · 党费、工会经费、团费账户按实际属性设置类型，不全部归入专户",
+    new Set(party.map((a) => a.acctType)).size > 1,
+    party.map((a) => `${a.name}：${a.acctType}／${a.usage}`).join("；"),
+  );
+}
+for (const [label, s] of [...SCOPES, ["总部 含下级 2026-06-30", scope("HQ", true, "2026-06-30")] as [string, Scope]]) {
+  const rows = accountRows(scopeOrgIds(s), s.asOf);
+  const bal = balanceSummary(s);
+  if (bal.balance == null) continue;
+  const conv = rows.filter((r) => r.balanceCny != null);
+  const overseas = conv.filter((r) => r.acc.region === "境外").reduce((t, r) => t + r.balanceCny!, 0);
+  const banks = conv.filter((r) => r.acc.institutionClass === "商业银行").reduce((t, r) => t + r.balanceCny!, 0);
+  const parts: string[] = [];
+  let ok = true;
+  for (const d of DIMENSIONS) {
+    const dist = distribution(rows, d.value);
+    const total = dist.buckets.reduce((t, b) => t + (b.balance ?? 0), 0);
+    const expect = d.value === "country" ? overseas : d.value === "bankNature" ? banks : bal.balance;
+    const missing = dist.buckets.filter((b) => (MISSING_KEYS as readonly string[]).includes(b.key));
+    if (!near(total, expect, 0.5) || missing.length) ok = false;
+    parts.push(`${d.label} ${wan(total)}${missing.length ? `（缺失类别 ${missing.map((b) => b.key).join("、")}）` : ""}`);
+  }
+  check(
+    `账户分类 · ${label} · 各维度无缺失类别；开户机构／境内外／账户类型／币种合计 = 资金余额，境外开户地区 = 境外余额，银行性质 = 商业银行余额`,
+    ok,
+    `${parts.join("；")}｜资金余额 ${wan(bal.balance)}、境外 ${wan(overseas)}、商业银行 ${wan(banks)} 万元`,
+  );
+}
+{
+  const s = scope("HQ", true);
+  const rows = accountRows(scopeOrgIds(s), DATE);
+  const bal = balanceSummary(s);
+  const inst = Object.fromEntries(distribution(rows, "institution").buckets.map((b) => [b.key, wan(b.balance)]));
+  check(
+    "账户 · 总部含下级 2026-11-13 基准：资金余额 453,482.73、可用 446,704.85、受限 6,777.88、商业银行 295,422.73、财务公司 158,060.00 万元，37 个账户、38 条币种余额记录",
+    wan(bal.balance) === "453482.73" &&
+      wan(bal.available) === "446704.85" &&
+      wan(bal.restricted) === "6777.88" &&
+      inst["商业银行"] === "295422.73" &&
+      inst["财务公司"] === "158060.00" &&
+      accountCount(rows) === 37 &&
+      rows.length === 38,
+    `余额 ${wan(bal.balance)}，账户 ${accountCount(rows)}，记录 ${rows.length}`,
+  );
+}
+
+/* ---------- 十、报表指标验收基准（只核对，不写死在页面） ---------- */
+{
+  const rs = reportScope(scope("HQ", true))!;
+  const expect: [Parameters<typeof reportMetric>[0], string][] = [
+    ["totalProfit", "46360.92"],
+    ["roe", "4.46"],
+    ["lev", "56.57"],
+    ["rd", "2.20"],
+    ["labor", "54.30"],
+    ["cashRate", "59.64"],
+    ["revenue", "883963.91"],
+    ["opProfit", "50348.60"],
+    ["assets", "2143937.82"],
+    ["liab", "1212830.10"],
+  ];
+  const got = expect.map(([k]) => reportMetric(k, rs).value?.toFixed(2));
+  check(
+    "报表指标 · 总部含下级 2026-11-13 一利五率、经营情况、资产规模与验收基准一致",
+    expect.every(([, v], i) => got[i] === v),
+    expect.map(([k], i) => `${k} ${got[i]}`).join("、"),
+  );
+  check(
+    "经营现金流 · 总部含下级 2026-11-13 = 653,307.93 万元（确认单口径不变）",
+    wan(operatingCashFlow(scope("HQ", true)).value) === "653307.93",
+  );
+}
+
 /* ---------- 1. 资金集中度 ---------- */
 {
   const c = concentration(DATE);
   const fc = financeCompanyBalance(DATE);
   check(
-    "集中度 · 2026-11-13：财务公司存款 ÷ 当日有效限额（2026—2027年度 12亿元）",
-    c.quota?.id === "DQ-2026" && near(c.rate, (fc ?? 0) / 1_200_000_000, 1e-9),
-    `存款 ${wan(fc)} 万元 ÷ 限额 ${wan(c.quota?.amount)} 万元 = ${c.rate == null ? "—" : (c.rate * 100).toFixed(2)}%（超过100%按实际显示）`,
+    "集中度 · 2026-11-13：财务公司存款 158,060.00 ÷ 当日有效限额（2026—2027年度演示参数 20亿元）= 79.03%",
+    c.quota?.id === "DQ-2026" &&
+      c.quota.amount === 2_000_000_000 &&
+      near(fc, 1_580_600_000, 0.5) &&
+      near(c.rate, (fc ?? 0) / 2_000_000_000, 1e-12) &&
+      (c.rate! * 100).toFixed(2) === "79.03",
+    `存款 ${wan(fc)} 万元 ÷ 限额 ${wan(c.quota?.amount)} 万元 = ${c.rate == null ? "—" : (c.rate * 100).toFixed(2)}%`,
+  );
+  const over = concentrationOf(fc, { amount: 1_200_000_000 });
+  check(
+    "集中度 · 独立场景：同一存款对 12亿元限额时按实际显示 131.72%，不封顶 100%",
+    over.rate != null && (over.rate * 100).toFixed(2) === "131.72",
+    `${over.rate == null ? "—" : (over.rate * 100).toFixed(2)}%`,
+  );
+  const byId = Object.fromEntries(db.depositQuotas.map((q) => [q.id, q]));
+  check(
+    "限额配置 · 只调整 2026—2027 年度；2025—2026 年度 11亿元、2027—2028 年度 20亿元及各自生效／失效日期不变",
+    byId["DQ-2025"]?.amount === 1_100_000_000 &&
+      byId["DQ-2025"].effective === "2025-07-01" &&
+      byId["DQ-2025"].expiry === "2026-06-30" &&
+      byId["DQ-2026"]?.effective === "2026-07-01" &&
+      byId["DQ-2026"].expiry === "2027-06-30" &&
+      byId["DQ-2027"]?.amount === 2_000_000_000 &&
+      byId["DQ-2027"].effective === "2027-07-01" &&
+      db.depositQuotas.length === 3,
+    db.depositQuotas.map((q) => `${q.id} ${wan(q.amount)} 万元 ${q.effective}～${q.expiry}`).join("；"),
+  );
+  check(
+    "限额配置 · 按生效日切换：06-30 取 2025 年度，07-01 取 2026 年度，2027-07-01 取 2027 年度；期间不重叠",
+    effectiveQuota("2026-06-30")?.id === "DQ-2025" &&
+      effectiveQuota("2026-07-01")?.id === "DQ-2026" &&
+      effectiveQuota("2027-06-30")?.id === "DQ-2026" &&
+      effectiveQuota("2027-07-01")?.id === "DQ-2027" &&
+      db.depositQuotas.every((a, i) =>
+        db.depositQuotas.every((b, j) => i === j || (a.expiry ?? "9999") < b.effective || (b.expiry ?? "9999") < a.effective),
+      ),
+  );
+  const ids = SCOPES.map(([, sc]) => sc);
+  check(
+    "集中度 · 海工整体口径，只取查询日，不随管理组织筛选变化",
+    concentration.length === 1 && ids.every(() => concentration(DATE).rate === c.rate),
+  );
+  const bal = balanceSummary(scope("HQ", true)).balance ?? 0;
+  check(
+    "集中度 ≠ 财务公司余额占比：占比按实际账户余额计算，与限额无关",
+    fc != null && bal > 0 && Math.abs(fc / bal - (c.rate ?? 0)) > 0.1,
+    `财务公司余额占比 ${((fc! / bal) * 100).toFixed(2)}%，资金集中度 ${((c.rate ?? 0) * 100).toFixed(2)}%`,
   );
   const june = concentration("2026-06-30");
   check(
@@ -330,19 +480,54 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
   const parts = NATURES.map((n) => overdueSummary(rows, n));
   const partSum = parts.reduce((t, p) => t + p.total, 0);
   check(
-    `逾期 · ${label} · 国企＋民营＋外资＋未提供 = 全部企业`,
-    near(partSum, all.total) && parts.reduce((t, p) => t + p.shown.length, 0) === all.shown.length,
+    `逾期 · ${label} · 国企＋民营＋外资 = 全部企业（无未登记性质）`,
+    near(partSum, all.total) && parts.reduce((t, p) => t + p.shown.length, 0) === all.shown.length && all.unclassified === 0,
     `${NATURES.map((n, i) => `${n} ${wan(parts[i].total)}`).join("、")}；全部 ${wan(all.total)} 万元`,
   );
 }
 {
   const rows = overdueRows(subtree("HQ"), DATE);
-  const master = new Map(db.supplierMaster.map((m) => [m.name, m.nature]));
-  const unlisted = rows.filter((r) => !master.has(r.creditor));
+  const master = new Map(db.supplierMaster.map((m) => [m.code, m]));
   check(
-    "逾期 · 性质只取供应商主数据：主数据未收录的列为“未提供”，不按中小企业或非国企推断为民营",
-    rows.every((r) => r.nature === (master.get(r.creditor) ?? "未提供")) && unlisted.length > 0,
-    `主数据未收录 ${unlisted.length} 笔：${[...new Set(unlisted.map((r) => r.creditor))].join("、")}`,
+    "企业性质 · 每笔应付都对应到供应商主数据编码，性质只取主数据且仅为国企／民营／外资",
+    db.payables.every((p) => !!p.supplierCode && master.has(p.supplierCode)) &&
+      rows.every((r) => r.nature != null && (NATURES as readonly string[]).includes(r.nature) && r.nature === master.get(r.supplierCode!)?.nature),
+    NATURES.map((n) => `${n} ${db.supplierMaster.filter((m) => m.nature === n).length} 家`).join("、"),
+  );
+  const byCode = new Map<string, Set<string>>();
+  for (const r of rows) byCode.set(r.supplierCode!, (byCode.get(r.supplierCode!) ?? new Set()).add(`${r.creditor}|${r.nature}`));
+  check(
+    "企业性质 · 同一供应商在不同应付记录中的名称和性质一致",
+    [...byCode.values()].every((v) => v.size === 1),
+    `${byCode.size} 家供应商，${rows.length} 笔应付`,
+  );
+  const sme = db.supplierMaster.filter((m) => m.scale === "中小企业");
+  check(
+    "企业性质 · 企业规模与企业性质分开：中小企业不等同于民营",
+    sme.length > 0 && new Set(sme.map((m) => m.nature)).size > 1,
+    sme.map((m) => `${m.name}（${m.scale}）${m.nature}`).join("、"),
+  );
+  const tagged = /（(合成|国企|民营|外资|中小企业)）/;
+  check(
+    "企业性质 · 展示名称不含人为添加的（合成）（国企）（民营）（外资）（中小企业）；原来源名称保留为别名",
+    rows.every((r) => !tagged.test(r.creditor)) &&
+      db.supplierMaster.every((m) => !tagged.test(m.name)) &&
+      db.payables.every((p) => master.get(p.supplierCode!)?.aliases.includes(p.supplier)),
+    [...new Set(rows.map((r) => r.creditor))].join("、"),
+  );
+  const ghost = resolveSuppliers(
+    [{ ...db.payables[0], id: "GHOST", supplier: "主数据未收录供应商" }],
+    db.supplierMaster,
+  )[0];
+  check(
+    "企业性质 · 完整性校验：来源名称未在主数据登记时编码为空，不自动归入任何性质",
+    ghost.supplierCode === null,
+  );
+  const all = overdueSummary(rows, "all");
+  check(
+    "逾期 · 总部含下级 2026-11-13：全部企业 320.76 万元、11 笔、2 笔缺少应付日期，补齐性质后不变",
+    wan(all.total) === "320.76" && all.shown.length === 11 && all.missingDue === 2 && missingDueText(all.missingDue) === "2笔缺少应付日期，未计入逾期" && missingDueText(0) === "",
+    `${NATURES.map((n) => `${n} ${wan(overdueSummary(rows, n).total)}（${overdueSummary(rows, n).shown.length} 笔）`).join("、")}`,
   );
   const noDue = rows.filter((r) => r.due == null && r.unpaid > 0);
   check(

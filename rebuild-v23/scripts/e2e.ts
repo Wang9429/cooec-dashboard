@@ -28,7 +28,10 @@ async function main() {
     ["总部 含下级", "HQ", "1"],
     ["总部 仅本级", "HQ", "0"],
     ["所属单位A", "ORG-A", "1"],
+    ["下属三级单位A1", "ORG-A1", "1"],
     ["分支机构 境外分支机构A2", "ORG-OV", "1"],
+    ["分支机构 分公司B1 仅本级", "ORG-B1", "0"],
+    ["所属单位G（经营单据为零）", "ORG-G", "1"],
   ] as const;
 
   for (const asof of ["2026-11-13", "2026-07-15"]) {
@@ -118,6 +121,165 @@ async function main() {
       "下钻 · 查看下级、返回上一级可用",
       drill > 0 && focused && !page.url().includes("ffocus=") && (await text(page, "fund-elim-total")) === before,
       `可展开 ${drill} 行；合计 ${before}`,
+    );
+  }
+
+  /* 展示清理：资金页各页签、下钻及总览资金卡片不出现开发演示文字与缺失类别 */
+  const FORBIDDEN = ["合成补充", "合成样本", "限额配置", "资金单据口径", "样本批次", "未提供", "未分类", "暂无分类", "未知", "法人"];
+  const bodyHits = async (sel = "main") =>
+    page.$eval(sel, (el, words) => (words as string[]).filter((w) => (el as HTMLElement).innerText.includes(w)), FORBIDDEN);
+  {
+    const q = "org=HQ&sub=1&asof=2026-11-13";
+    const views = [
+      "",
+      "&ftab=flow&fspan=month",
+      "&ftab=flow&fspan=month&fflow=self:HQ",
+      "&ftab=flow&fspan=month&fflow=self:HQ&ftx=ACC-HQ-1",
+      "&ftab=due",
+      "&ftab=due&fpay=国企",
+      "&ftab=due&fpay=民营",
+      "&ftab=due&fpay=外资",
+    ];
+    const hits: string[] = [];
+    for (const v of views) {
+      await open(page, `/funds/?${q}${v}`);
+      const h = await bodyHits();
+      if (h.length) hits.push(`${v || "账户余额"}：${h.join("、")}`);
+    }
+    for (const v of ["&felim=1", "&felim=1&ffocus=ORG-A", "&fmetric=balance"]) {
+      await open(page, `/funds/?${q}${v}`);
+      const h = await bodyHits("body");
+      if (h.length) hits.push(`${v}：${h.join("、")}`);
+    }
+    await open(page, `/overview/?${q}`);
+    const ovHits = await bodyHits('[data-testid="ov-funds"]');
+    if (ovHits.length) hits.push(`总览资金卡片：${ovHits.join("、")}`);
+    check("展示清理 · 资金页各页签、下钻、总览资金卡片无合成补充／限额配置／资金单据口径／缺失类别／法人等字样", hits.length === 0, hits.join("；") || `${views.length + 4} 个视图`);
+    const footer = await page.$eval("footer", (el) => (el as HTMLElement).innerText);
+    await open(page, `/funds/?${q}`);
+    const fFooter = await page.$eval("footer", (el) => (el as HTMLElement).innerText);
+    check("展示清理 · 总览与资金页底部保留“合成数据”标识", footer.includes("合成数据") && fFooter.includes("合成数据"));
+  }
+
+  /* 资金集中度：海工整体，切换组织不变，79.03%，存款与限额 */
+  {
+    const seen = new Set<string>();
+    for (const [org, sub] of [["HQ", "1"], ["HQ", "0"], ["ORG-A", "1"], ["ORG-A1", "1"], ["ORG-OV", "1"], ["ORG-G", "1"]]) {
+      await open(page, `/funds/?org=${org}&sub=${sub}&asof=2026-11-13`);
+      seen.add(`${await text(page, "fund-conc-rate")}|${await text(page, "fund-conc-parts")}`);
+    }
+    const [only] = [...seen];
+    check(
+      "资金集中度 · 6 个管理组织下均为海工整体 79.03%，财务公司存款 158,060.00、存款限额 200,000.00",
+      seen.size === 1 && only.startsWith("79.03|") && only.includes("158,060.00") && only.includes("200,000.00"),
+      [...seen].join(" ／ "),
+    );
+    await open(page, "/overview/?org=ORG-A&sub=1&asof=2026-11-13");
+    const ov = await text(page, "ov-fund-conc");
+    check("资金集中度 · 总览（所属单位A）同为海工整体 79.03%，存款 158,060.00、限额 200,000.00", !!ov && ov.includes("79.03") && ov.includes("200,000.00") && ov.includes("海工整体"), ov ?? "");
+  }
+
+  /* 账户余额：各分类维度无缺失类别，图例合计与资金余额／范围小计一致；清单不横向溢出、行高一致 */
+  {
+    await open(page, "/funds/?org=HQ&sub=1&asof=2026-11-13");
+    const balance = Number((num(await text(page, "fund-m-bal")) ?? "0").replace(/,/g, ""));
+    const dims = await page.$$eval('select[aria-label="分布维度"] option', (os) => os.map((o) => [(o as HTMLOptionElement).value, o.textContent ?? ""]));
+    const lines: string[] = [];
+    let ok = true;
+    for (const [value, label] of dims) {
+      await page.select('select[aria-label="分布维度"]', value);
+      await new Promise((r) => setTimeout(r, 250));
+      const items = await page.$$eval('[data-testid="fund-dist"] ul li button', (bs) =>
+        bs.map((b) => {
+          const spans = b.querySelectorAll("span");
+          return [spans[1]?.textContent ?? "", spans[spans.length - 1]?.textContent ?? ""];
+        }),
+      );
+      const keys = items.map(([k]) => k);
+      const total = items.reduce((t, [, v]) => t + Number(v.replace(/[^\d.]/g, "")), 0);
+      const scopeOnly = value === "country" || value === "bankNature";
+      const bad = keys.filter((k) => FORBIDDEN.includes(k));
+      if (bad.length || !keys.length || (!scopeOnly && Math.abs(total - balance) > 0.02)) ok = false;
+      lines.push(`${label}：${keys.join("／")} 合计 ${total.toFixed(2)}`);
+    }
+    check(`账户余额 · ${dims.length} 个分类维度均无缺失类别，非范围维度图例合计 = 资金余额 ${balance.toFixed(2)}`, ok, lines.join("；"));
+    await page.select('select[aria-label="分布维度"]', "ccy");
+    await new Promise((r) => setTimeout(r, 250));
+    const ccyKeys = await page.$$eval('[data-testid="fund-dist"] ul li button span[title]', (s) => s.map((x) => x.getAttribute("title")));
+    check("账户余额 · 币种维度为人民币／美元／加元／其他", JSON.stringify([...ccyKeys].sort()) === JSON.stringify(["人民币", "其他", "加元", "美元"].sort()), ccyKeys.join("／"));
+    for (const vw of [1280, 1440, 1920]) {
+      await page.setViewport({ width: vw, height: vw === 1920 ? 1080 : vw === 1440 ? 900 : 800 });
+      await open(page, "/funds/?org=HQ&sub=1&asof=2026-11-13&fdim=ccy&fkey=其他");
+      const m = await page.$eval('[data-testid="fund-account-table"]', (t) => {
+        const box = t.parentElement as HTMLElement;
+        const hs = [...t.querySelectorAll("tbody tr")].map((r) => Math.round(r.getBoundingClientRect().height));
+        const cells = [...t.querySelectorAll("tbody td span[title]")] as HTMLElement[];
+        const cut = cells.filter((c) => c.scrollWidth > c.clientWidth + 1);
+        return {
+          overflow: box.scrollWidth > box.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth,
+          heights: [...new Set(hs)],
+          cut: cut.length,
+          cutHasTitle: cut.every((c) => !!c.title),
+          eur: (t as HTMLElement).innerText.includes("欧元 EUR"),
+        };
+      });
+      check(
+        `账户清单 · ${vw}px · 无横向溢出、行高一致，截断文字均有悬停全文；“其他”筛选下显示实际币种“欧元 EUR”`,
+        !m.overflow && m.heights.length === 1 && m.cutHasTitle && m.eur,
+        `行高 ${m.heights.join("/")}px，截断 ${m.cut} 处`,
+      );
+    }
+    await page.setViewport({ width: 1440, height: 900 });
+  }
+
+  /* 逾期未付款：筛选项仅四个，三类之和 = 全部企业，缺少应付日期提示 */
+  {
+    const q = "org=HQ&sub=1&asof=2026-11-13&ftab=due";
+    await open(page, `/funds/?${q}`);
+    const seg = await page.$$eval('[data-testid="fund-page"] header button', (bs) =>
+      bs.map((b) => b.textContent?.trim() ?? "").filter((t) => ["全部企业", "国企", "民营", "外资", "未提供", "其他", "未知", "未分类"].includes(t)),
+    );
+    const all = await text(page, "fund-due-summary");
+    const totalOf = (s: string | null) => Number((s?.match(/逾期未付款 ([\d,.]+) 万元/)?.[1] ?? "NaN").replace(/,/g, ""));
+    const natures = await page.$$eval('[data-testid="fund-due-table"] tbody tr', (trs) => [...new Set(trs.map((t) => t.getAttribute("data-nature")))]);
+    const parts: number[] = [];
+    const partText: string[] = [];
+    for (const n of ["国企", "民营", "外资"]) {
+      await open(page, `/funds/?${q}&fpay=${encodeURIComponent(n)}`);
+      const s = await text(page, "fund-due-summary");
+      const rows = await page.$$eval('[data-testid="fund-due-table"] tbody tr', (trs) => trs.map((t) => t.getAttribute("data-nature")));
+      parts.push(totalOf(s));
+      partText.push(`${n} ${totalOf(s).toFixed(2)}（${rows.length} 笔${rows.every((x) => x === n) ? "" : "，含其他性质"}）`);
+      if (!rows.every((x) => x === n)) parts.push(NaN);
+    }
+    const sum = parts.reduce((t, v) => t + v, 0);
+    check(
+      "逾期未付款 · 筛选项从左至右仅为 全部企业｜国企｜民营｜外资",
+      seg.join("|") === "全部企业|国企|民营|外资",
+      seg.join("｜"),
+    );
+    check(
+      "逾期未付款 · 总部含下级 2026-11-13：全部企业 320.76 万元 = 国企＋民营＋外资；表格性质只有三类；提示“2笔缺少应付日期，未计入逾期”",
+      Math.abs(totalOf(all) - 320.76) < 0.005 && Math.abs(sum - totalOf(all)) < 0.015 && natures.every((n) => ["国企", "民营", "外资"].includes(n ?? "")) && !!all?.includes("2笔缺少应付日期，未计入逾期"),
+      `${all}｜${partText.join("、")}`,
+    );
+    const ovHint = await (async () => {
+      await open(page, "/overview/?org=HQ&sub=1&asof=2026-11-13");
+      return text(page, "ov-fund-due-hint");
+    })();
+    check("逾期未付款 · 总览提示与详情页一致", ovHint === "2笔缺少应付日期，未计入逾期", ovHint ?? "");
+  }
+
+  /* 合并抵消下钻：表头、统计期间、金额单位、当前组织 */
+  {
+    await open(page, "/funds/?org=HQ&sub=1&asof=2026-11-13&felim=1");
+    const head = await page.$eval('[data-testid="fund-elim"]', (el) => (el.querySelector("p") as HTMLElement).innerText);
+    const ths = await page.$$eval('[data-testid="fund-elim"] thead th', (t) => t.map((x) => (x as HTMLElement).innerText.trim()).filter(Boolean));
+    const title = await page.evaluate(() => document.querySelector('[role="dialog"] h2')?.textContent ?? "");
+    check(
+      "合并抵消下钻 · 指标名称、统计期间、金额单位、当前组织；表头为所属单位／合并抵消前／合并抵消调整合计／合并抵消后",
+      title.includes("经营活动现金流净额") && /2026年1—\d+月累计/.test(head) && head.includes("金额单位：万元") && head.includes("当前组织：海油工程总部") && ths.join("|") === "所属单位|合并抵消前|合并抵消调整合计|合并抵消后",
+      `${title}｜${head}｜${ths.join("、")}`,
     );
   }
 

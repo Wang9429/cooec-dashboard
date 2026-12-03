@@ -162,6 +162,8 @@ export interface PayableObligation {
   orgId: string;
   entityId: string;
   supplier: string;
+  /** 供应商主数据编码；来源名称未在主数据登记时为 null。 */
+  supplierCode?: string | null;
   scope?: "general";
   creditorNature?: string | null;
   creditorNatureRaw?: string | null;
@@ -347,10 +349,17 @@ export interface DepositQuota {
 
 export type NatureCode = "国企" | "民营" | "外资";
 
-/** 供应商主数据中的企业性质（合成）。未登记的供应商视为“未提供”。 */
+/**
+ * 供应商主数据（合成）。企业性质与企业规模是两个独立字段；
+ * 应付台账按 aliases 中登记的来源名称精确对应到主数据编码，不按名称关键词推断。
+ * nature 为空表示主数据未登记性质，页面不把它归入任何一类。
+ */
 export interface SupplierMaster {
+  code: string;
   name: string;
+  aliases: string[];
   nature: NatureCode | null;
+  scale: "中小企业" | null;
   natureSource: string;
   syn: string;
 }

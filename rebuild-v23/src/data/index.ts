@@ -1,5 +1,6 @@
 import { seed } from "./seed";
 import {
+  accountMasterPatches,
   buildFundDocs,
   buildMerchants,
   depositQuotas,
@@ -12,7 +13,7 @@ import {
   supplierMaster,
   SUP_BATCH,
 } from "./supplement";
-import type { Account } from "./types";
+import type { Account, PayableObligation, SupplierMaster } from "./types";
 
 /** 按账户编码去重；同一账户在多份清单中出现时只保留第一条。 */
 export function dedupAccounts(lists: Account[][]): { accounts: Account[]; duplicates: string[] } {
@@ -31,7 +32,24 @@ export function dedupAccounts(lists: Account[][]): { accounts: Account[]; duplic
   return { accounts, duplicates };
 }
 
-const merged = dedupAccounts([seed.accounts, ...supplementAccountLists.map((l) => l.accounts)]);
+/** 主数据补齐只填空字段，不覆盖已有分类。 */
+export function patchAccount(a: Account, patch: Partial<Account> | undefined): Account {
+  if (!patch) return a;
+  const out: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(patch)) if (out[k] == null) out[k] = v;
+  return out as unknown as Account;
+}
+
+/** 应付台账的来源名称按主数据登记的名称精确对应到供应商编码；未登记的保持为 null。 */
+export function resolveSuppliers(payables: PayableObligation[], master: SupplierMaster[]): PayableObligation[] {
+  const byAlias = new Map(master.flatMap((m) => m.aliases.map((n) => [n, m.code] as const)));
+  return payables.map((p) => ({ ...p, supplierCode: byAlias.get(p.supplier) ?? null }));
+}
+
+const merged = dedupAccounts([
+  seed.accounts.map((a) => patchAccount(a, accountMasterPatches[a.id])),
+  ...supplementAccountLists.map((l) => l.accounts),
+]);
 const transactions = [...seed.transactions, ...supplementTransactions];
 const merchants = buildMerchants(transactions);
 
@@ -51,7 +69,7 @@ export const db = {
   accountBalances: [...seed.accountBalances, ...supplementBalances],
   restrictions: seed.restrictions,
   transactions,
-  payables: [...seed.scenes.smeObligations, ...supplementPayables],
+  payables: resolveSuppliers([...seed.scenes.smeObligations, ...supplementPayables], supplierMaster),
   sources: { ...seed.sources, ...supplementSources },
   depositQuotas,
   supplierMaster,

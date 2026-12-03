@@ -196,6 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const home = path === "/";
   const overview = isPath(path, "/overview");
+  const synthetic = overview || isPath(path, "/funds");
   return (
     <div className={`flex min-h-screen flex-col bg-[#e7f3fc] ${overview ? "h-dvh" : ""}`}>
       <Header />
@@ -209,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-[#6a7891] lg:px-6">
           {home && <span>合成示例 · V2.3.0 · 批次 {db.meta.batch} · 未接入真实业务系统</span>}
           <span>只读展示 · 金额单位：万元（另注明者除外）</span>
-          {overview ? <span>合成数据</span> : null}
+          {synthetic ? <span data-testid="footer-synthetic">合成数据</span> : null}
         </div>
       </footer>
     </div>

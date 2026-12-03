@@ -1,6 +1,5 @@
 "use client";
 
-import { db } from "@/data";
 import type { Transaction } from "@/data/types";
 import { fmt, fmtPct, fmtWan, toWan } from "@/lib/format";
 import { ccyLabel, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
@@ -250,9 +249,16 @@ export function FlowAccounts({
       <tbody>
         {rows.map((r) => (
           <tr key={r.id} className="h-10 border-b border-[#f0f3f8]">
-            <td className="truncate">{r.acc ? orgDisplayName(r.acc.orgId) : "—"}</td>
-            <td className="truncate">
-              <button type="button" className="text-[#2457a7]" onClick={() => onOpen(r.id)}>
+            <td className="truncate pr-2" title={r.acc ? orgDisplayName(r.acc.orgId) : undefined}>
+              {r.acc ? orgDisplayName(r.acc.orgId) : "—"}
+            </td>
+            <td className="truncate pr-2">
+              <button
+                type="button"
+                className="max-w-full truncate text-left text-[#2457a7]"
+                title={r.acc?.name ?? r.id}
+                onClick={() => onOpen(r.id)}
+              >
                 {r.acc?.name ?? r.id}
               </button>
             </td>
@@ -279,35 +285,23 @@ export function TxTable({ rows }: { rows: Transaction[] }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map((t) => {
-          const acc = db.accounts.find((a) => a.id === t.accountId);
-          return (
-            <tr key={t.id} className="h-10 border-b border-[#f0f3f8]" data-tx={t.id}>
-              <td className="num">{t.date}</td>
-              <td>{t.internal ? "内部划转" : t.direction === "in" ? "收款" : "付款"}</td>
-              <td className="truncate" title={acc ? orgDisplayName(acc.orgId) : ""}>
-                {t.counterparty}
-              </td>
-              <td className="num text-right">
-                {ccyLabel(t.ccy)} {fmt(t.amount, 2)}
-              </td>
-              <td className="num text-right">{wanText(txCny(t))}</td>
-              <td className="truncate pl-4">{t.memo || "—"}</td>
-            </tr>
-          );
-        })}
+        {rows.map((t) => (
+          <tr key={t.id} className="h-10 border-b border-[#f0f3f8]" data-tx={t.id}>
+            <td className="num">{t.date}</td>
+            <td>{t.internal ? "内部划转" : t.direction === "in" ? "收款" : "付款"}</td>
+            <td className="truncate pr-2" title={t.counterparty}>
+              {t.counterparty}
+            </td>
+            <td className="num text-right">
+              {ccyLabel(t.ccy)} {fmt(t.amount, 2)}
+            </td>
+            <td className="num text-right">{wanText(txCny(t))}</td>
+            <td className="truncate pl-4" title={t.memo || undefined}>
+              {t.memo || "—"}
+            </td>
+          </tr>
+        ))}
       </tbody>
     </table>
-  );
-}
-
-export function SupTag() {
-  return (
-    <span
-      className="ml-1 inline-block shrink-0 rounded bg-[#eef4fd] px-1 text-[11px] leading-4 font-normal text-[#5b6b85]"
-      title="新增合成样本，不代表真实业务"
-    >
-      合成补充
-    </span>
   );
 }

@@ -5,11 +5,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { fmt, fmtWan, toWan } from "@/lib/format";
 import {
   balanceSummary,
-  OCF_BASIS,
   concentration,
   distribution,
   operatingCashFlow,
   accountRows,
+  missingDueText,
   overdueRows,
   overdueSummary,
   payableCoverage,
@@ -390,11 +390,7 @@ export function OverviewPage() {
   const cover = payableCoverage(scope.asOf);
   const due = cover.covered ? overdueSummary(overdueRows(scopeOrgIds(scope), scope.asOf), "all") : null;
   const dueText = cover.covered && due ? (due.missingFx > 0 ? "—" : fmtWan(toWan(due.total))) : "—";
-  const dueHint = cover.covered
-    ? due && due.missingDue > 0
-      ? `${due.missingDue} 笔缺少到期日，未计入逾期`
-      : ""
-    : "逾期未付款未取得所选日台账";
+  const dueHint = cover.covered ? missingDueText(due?.missingDue ?? 0) : "逾期未付款未取得所选日台账";
   const wanText = (m: ReportMetric | null) => (m?.value == null ? "—" : fmtWan(m.value));
 
   /* 国际化业务 */
@@ -544,7 +540,6 @@ export function OverviewPage() {
           <div className="border-t border-[#e7eef6] pt-1.5">
             <div className="text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }}>
               财务报表期 {period}
-              <span data-testid="ov-fund-ocf-basis"> · 经营现金流为{OCF_BASIS}</span>
             </div>
             <div className="mt-1 grid grid-cols-3 gap-3">
               <div data-testid="ov-fund-profit">

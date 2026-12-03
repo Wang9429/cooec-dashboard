@@ -1,6 +1,6 @@
 /** 资金管理页与综合总览资金卡片共用的查询。 */
 import { db } from "@/data";
-import type { Account, DepositQuota, FundDoc, Source, Transaction } from "@/data/types";
+import type { Account, DepositQuota, FundDoc, NatureCode, Source, SupplierMaster, Transaction } from "@/data/types";
 import { sum, toWan } from "./format";
 import { fxMonthRate, fxRateAsOf } from "./metric";
 import {
@@ -285,10 +285,14 @@ export function concentration(asOf: string) {
   return { asOf, balance, quota, ...concentrationOf(balance, quota) };
 }
 
+/**
+ * 主数据缺失分类属性时的兜底类别。Demo 主数据已补齐，正常不应出现；
+ * 保留它们是为了真实数据缺失时如实显示，而不是自动归入某一业务类别。
+ */
+export const MISSING_KEYS = ["未提供", "未分类"] as const;
+
 /** 账户用途：取账户登记的用途，与账户类型（基本户／一般户／专户）分开。 */
 export const accountUsage = (a: Account) => a.usage ?? a.specialUse ?? a.purpose ?? "未提供";
-
-export const isSupplement = (r: { syn?: string }) => r.syn === db.supBatch;
 
 export type Dim = "institution" | "region" | "type" | "country" | "bankNature" | "ccy";
 
@@ -492,7 +496,7 @@ const docByTx = new Map(db.fundDocs.filter((d) => d.txId).map((d) => [d.txId!, d
 /** 交易流水关联的确认单；只按流水编号关联，不按金额匹配。 */
 export const fundDocOf = (txId: string): FundDoc | null => docByTx.get(txId) ?? null;
 
-/* ---------------- 经营活动现金流净额（资金单据口径） ---------------- */
+/* ---------------- 经营活动现金流净额（按收付款确认单计算） ---------------- */
 
 export interface ElimRow {
   key: string;
@@ -505,8 +509,6 @@ export interface ElimRow {
   layer: boolean;
   total?: boolean;
 }
-
-export const OCF_BASIS = "资金单据口径";
 
 /** 卡片累计期间：报表窗口所在年度 1 月 1 日至窗口月末。 */
 export function ocfPeriod(asOf: string) {
@@ -736,20 +738,22 @@ export function payableCoverage(asOf: string) {
   return { ledger, covered: !!ledger && asOf <= ledger };
 }
 
-/** 企业性质筛选项；性质只取供应商主数据，不按是否中小企业推断，也不把非国企一律视为民营。 */
-export const NATURES = ["国企", "民营", "外资", "未提供"] as const;
+/**
+ * 企业性质筛选项；性质只取供应商主数据，不按是否中小企业推断，也不把非国企一律视为民营。
+ * 主数据未登记性质或未收录的供应商 nature 为 null：只计入“全部企业”，不归入任何一类。
+ */
+export const NATURES = ["国企", "民营", "外资"] as const satisfies readonly NatureCode[];
 
-const supplierByName = new Map(db.supplierMaster.map((m) => [m.name, m]));
-export const natureOf = (supplier: string): string => supplierByName.get(supplier)?.nature ?? "未提供";
-const natureSourceOf = (supplier: string): string | null =>
-  supplierByName.get(supplier)?.natureSource ?? "供应商主数据未收录";
+const supplierByCode = new Map(db.supplierMaster.map((m) => [m.code, m]));
+export const supplierOf = (code: string | null | undefined): SupplierMaster | null =>
+  (code && supplierByCode.get(code)) || null;
 
 export interface OverdueRow {
   id: string;
   orgId: string;
   creditor: string;
-  nature: string;
-  natureRaw: string | null;
+  supplierCode: string | null;
+  nature: NatureCode | null;
   matter: string;
   due: string | null;
   overdue: number | null;
@@ -779,12 +783,13 @@ export function overdueRows(orgIds: string[], asOf: string): OverdueRow[] {
       const overdue = inst.due == null ? null : inst.due < asOf ? net : 0;
       const ccy = o.ccy ?? "CNY";
       const fx = fxRateAsOf(ccy, asOf);
+      const master = supplierOf(o.supplierCode);
       out.push({
         id: inst.id,
         orgId: o.orgId,
-        creditor: o.supplier,
-        nature: natureOf(o.supplier),
-        natureRaw: natureSourceOf(o.supplier),
+        creditor: master?.name ?? o.supplier,
+        supplierCode: master?.code ?? null,
+        nature: master?.nature ?? null,
         matter: inst.label,
         due: inst.due,
         overdue,
@@ -798,15 +803,21 @@ export function overdueRows(orgIds: string[], asOf: string): OverdueRow[] {
   return out;
 }
 
+/** nature 为具体性质时只统计该性质；其他取值（如“all”）为全部企业。缺少应付日期笔数随同一筛选计算。 */
 export function overdueSummary(rows: OverdueRow[], nature: string) {
-  const overdue = rows.filter((r) => r.overdue != null && r.overdue > 0);
-  const shown = (NATURES as readonly string[]).includes(nature) ? overdue.filter((r) => r.nature === nature) : overdue;
+  const picked = (NATURES as readonly string[]).includes(nature) ? rows.filter((r) => r.nature === nature) : rows;
+  const shown = picked.filter((r) => r.overdue != null && r.overdue > 0);
   const conv = shown.filter((r) => r.overdueCny != null);
   return {
     shown,
     total: sum(conv, (r) => r.overdueCny ?? 0),
     missingFx: shown.length - conv.length,
-    missingDue: rows.filter((r) => r.due == null && r.unpaid > 0).length,
-    notDue: rows.filter((r) => r.overdue === 0 && r.unpaid > 0).length,
+    missingDue: picked.filter((r) => r.due == null && r.unpaid > 0).length,
+    notDue: picked.filter((r) => r.overdue === 0 && r.unpaid > 0).length,
+    /** 未登记企业性质的逾期笔数（只计入全部企业）；正常应为 0。 */
+    unclassified: rows.filter((r) => r.nature == null && r.overdue != null && r.overdue > 0).length,
   };
 }
+
+/** 缺少应付日期的提示；0 笔时不显示。 */
+export const missingDueText = (n: number) => (n > 0 ? `${n}笔缺少应付日期，未计入逾期` : "");

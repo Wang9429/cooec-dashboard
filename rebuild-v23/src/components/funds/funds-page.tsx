@@ -12,12 +12,11 @@ import {
   cashElimination,
   CCY_NAME,
   NATURES,
-  OCF_BASIS,
   accountUsage,
   ccyLabel,
   concentration,
   focusParent,
-  isSupplement,
+  missingDueText,
   operatingCashFlow,
   distribution,
   flowAccounts,
@@ -39,10 +38,6 @@ import { usePatchParams, useParam, useScope } from "@/lib/scope";
 import { Sheet } from "../overlays";
 import { Chip, Empty, Segmented } from "../ui";
 
-const supPayables = new Set(
-  db.payables.filter((o) => o.syn === db.supBatch).flatMap((o) => o.installments.map((i) => i.id)),
-);
-const isSupplementPayable = (id: string) => supPayables.has(id);
 import { BarDist, RingDist } from "./charts";
 import {
   BalanceUnits,
@@ -51,7 +46,6 @@ import {
   FlowUnits,
   MetricRows,
   Pager,
-  SupTag,
   TxTable,
   metricText,
   wanText,
@@ -468,7 +462,7 @@ export function FundsPage() {
               </span>
             </div>
           </div>
-          <div data-testid="fund-m-conc" className={CARD} title={conc.quota?.agreement}>
+          <div data-testid="fund-m-conc" className={`${CARD} flex flex-col`}>
             <CardHead title="资金集中度" note="海工整体" />
             <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
               <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
@@ -480,24 +474,19 @@ export function FundsPage() {
                 </span>
               )}
             </span>
-            <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[#e6eef6]" aria-hidden="true">
+            <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-[#e6eef6]" aria-hidden="true">
               <span
                 className="block h-1 rounded-full bg-[#0E8A84]"
                 style={{ width: `${conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
               />
             </span>
-            <span className="mt-1.5 block text-[12px] leading-4 text-[#5c6f88]" data-testid="fund-conc-parts">
-              <span className="block whitespace-nowrap">
+            <span className="mt-auto block space-y-0.5 pt-2 text-[12px] leading-4 text-[#5c6f88]" data-testid="fund-conc-parts">
+              <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
                 财务公司存款 <span className="num text-[#17325c]">{wanText(conc.balance)}</span>
               </span>
-              <span className="block whitespace-nowrap">
+              <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
                 存款限额 <span className="num text-[#17325c]">{quotaWan}</span>
               </span>
-              {conc.quota ? (
-                <span className="-ml-1 block whitespace-nowrap">
-                  <SupTag /> 限额配置
-                </span>
-              ) : null}
             </span>
           </div>
         </div>
@@ -515,21 +504,31 @@ export function FundsPage() {
             <SmallMetric testId="fund-m-liab" label="负债总额" value={metricText(mLiab)} unit="万元" onClick={() => openMetric("liab")} />
           </div>
         </div>
-        <div className={CARD}>
+        <div className={`${CARD} flex flex-col`}>
           <CardHead title="经营现金流" note={ocf.period?.label ?? cumNote} />
-          <div className="mt-1">
-            <SmallMetric
-              testId="fund-m-ocf"
-              label="经营活动现金流净额"
-              value={wanText(ocf.value)}
-              unit="万元"
-              onClick={() => ocf.period && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
-            />
-            <p className="mt-1 text-[12px] text-[#6a7891]" data-testid="fund-ocf-basis" title={ocf.issue || undefined}>
-              {OCF_BASIS}
-              {ocf.issue ? " · 数据不完整" : ""}
+          <button
+            type="button"
+            data-testid="fund-m-ocf"
+            onClick={() => ocf.period && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
+            className={`mt-1 min-w-0 text-left ${FOCUS}`}
+          >
+            <span className="block text-[13px] leading-4 text-[#5c6f88]">经营活动现金流净额</span>
+            <span className="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span style={NUM} className="text-[31px] leading-none text-[#17325c]">
+                {wanText(ocf.value)}
+              </span>
+              {ocf.value == null ? null : (
+                <span data-unit="万元" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-[#5c6f88]">
+                  万元
+                </span>
+              )}
+            </span>
+          </button>
+          {ocf.issue ? (
+            <p className="mt-auto pt-1 text-[12px] text-[#6a7891]" data-testid="fund-ocf-issue" title={ocf.issue}>
+              数据不完整
             </p>
-          </div>
+          ) : null}
         </div>
       </section>
 
@@ -640,19 +639,19 @@ export function FundsPage() {
                 <div className="overflow-x-hidden">
                   <table className="w-full table-fixed text-sm" data-testid="fund-account-table">
                     <colgroup>
-                      <col className="w-[11%]" />
-                      <col className="w-[18%]" />
+                      <col className="w-[11.5%]" />
+                      <col className="w-[15%]" />
                       <col className="w-[9%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[7%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[9%]" />
-                      <col className="w-[13%]" />
-                      <col className="w-[11%]" />
+                      <col className="w-[9.5%]" />
+                      <col className="w-[6.5%]" />
+                      <col className="w-[12.5%]" />
+                      <col className="w-[10.5%]" />
+                      <col className="w-[15.5%]" />
+                      <col className="w-[10%]" />
                     </colgroup>
                     <thead className="bg-[#f7fafd] text-xs text-[#5b6b85]">
                       <tr className="border-b border-[#e6eef6]">
-                        <th className="px-2 py-2 text-left font-medium">
+                        <th className="px-1.5 py-2 text-left font-medium">
                           <button
                             type="button"
                             className={FOCUS}
@@ -664,17 +663,17 @@ export function FundsPage() {
                             所属单位
                           </button>
                         </th>
-                        <th className="px-2 py-2 text-left font-medium">账户</th>
-                        <th className="px-2 py-2 text-left font-medium">账号</th>
-                        <th className="px-2 py-2 text-left font-medium">开户行</th>
-                        <th className="px-2 py-2 text-left font-medium">账户类型</th>
-                        <th className="px-2 py-2 text-left font-medium">账户用途</th>
-                        <th className="px-2 py-2 text-left font-medium">币种</th>
-                        <th className="px-2 py-2 text-right leading-tight font-medium" title="原币单位，不折成万元">
+                        <th className="px-1.5 py-2 text-left font-medium">账户</th>
+                        <th className="px-1.5 py-2 text-left font-medium">账号</th>
+                        <th className="px-1.5 py-2 text-left font-medium">开户行</th>
+                        <th className="px-1.5 py-2 text-left font-medium">账户类型</th>
+                        <th className="px-1.5 py-2 text-left font-medium">账户用途</th>
+                        <th className="px-1.5 py-2 text-left font-medium">币种</th>
+                        <th className="px-1.5 py-2 text-right leading-tight font-medium" title="原币单位，不折成万元">
                           <span className="block">原币余额</span>
                           <span className="block font-normal">（原币单位）</span>
                         </th>
-                        <th className="px-2 py-2 text-right leading-tight font-medium">
+                        <th className="px-1.5 py-2 text-right leading-tight font-medium">
                           <button
                             type="button"
                             className={FOCUS}
@@ -692,45 +691,48 @@ export function FundsPage() {
                     <tbody>
                       {slice(sorted).map((r) => (
                         <tr key={r.acc.id} className="h-10 border-b border-[#f0f3f8]">
-                          <td className="overflow-hidden px-2">
+                          <td className="overflow-hidden px-1.5">
                             <span className="block truncate" title={orgDisplayName(r.acc.orgId)}>
                               {orgDisplayName(r.acc.orgId)}
                             </span>
                           </td>
-                          <td className="overflow-hidden px-2">
-                            <span className="flex min-w-0 items-center text-[#17325c]" title={r.acc.name}>
-                              <span className="truncate">{r.acc.name}</span>
-                              {isSupplement(r.acc) ? <SupTag /> : null}
+                          <td className="overflow-hidden px-1.5">
+                            <span className="block truncate text-[#17325c]" title={r.acc.name}>
+                              {r.acc.name}
                             </span>
                           </td>
-                          <td className="overflow-hidden px-2">
+                          <td className="overflow-hidden px-1.5">
                             <span className="num block truncate" title={r.acc.maskedNo}>
                               {r.acc.maskedNo}
                             </span>
                           </td>
-                          <td className="overflow-hidden px-2">
+                          <td className="overflow-hidden px-1.5">
                             <span className="block truncate" title={r.acc.bank}>
                               {r.acc.bank}
                             </span>
                           </td>
-                          <td className="overflow-hidden px-2">
-                            <span className="block truncate">{r.acc.acctType ?? "未分类"}</span>
+                          <td className="overflow-hidden px-1.5">
+                            <span className="block truncate" title={r.acc.acctType ?? "未分类"}>
+                              {r.acc.acctType ?? "未分类"}
+                            </span>
                           </td>
-                          <td className="overflow-hidden px-2">
+                          <td className="overflow-hidden px-1.5">
                             <span className="block truncate" title={accountUsage(r.acc)}>
                               {accountUsage(r.acc)}
                             </span>
                           </td>
-                          <td className="overflow-hidden px-2">
-                            <span className="block truncate">{ccyLabel(r.acc.ccy)}</span>
+                          <td className="overflow-hidden px-1.5">
+                            <span className="block truncate" title={ccyLabel(r.acc.ccy)}>
+                              {ccyLabel(r.acc.ccy)}
+                            </span>
                           </td>
                           <td
-                            className="num px-2 text-right"
+                            className="num px-1.5 text-right"
                             title={r.balance == null ? undefined : `${fmt(r.balance, 2)} ${CCY_NAME[r.acc.ccy] ?? r.acc.ccy}`}
                           >
                             {r.balance == null ? "—" : fmt(r.balance, 2)}
                           </td>
-                          <td className="num px-2 text-right">{wanText(r.balanceCny)}</td>
+                          <td className="num px-1.5 text-right">{wanText(r.balanceCny)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -746,7 +748,7 @@ export function FundsPage() {
               <div data-testid="fund-flow">
                 <p className="mb-1 text-xs text-[#5b6b85]">
                   银行资金流水 · 收款 {wanText(flowSum("in"))} 万元 · 付款 {wanText(flowSum("out"))} 万元 · 内部划转不计入收付款
-                  {flowCov.opsOnly.length ? ` · ${flowCov.opsOnly.map((m) => `${Number(m.slice(5))}月`).join("、")}为合成补充，仅含经营类收付` : ""}
+                  {flowCov.opsOnly.length ? " · 当前期间仅包含经营类收付款" : ""}
                 </p>
                 {(fflow || ftx) && (
                   <button
@@ -779,7 +781,7 @@ export function FundsPage() {
                   <p className="mb-1 text-xs text-[#5b6b85]" data-testid="fund-due-summary">
                     截至 {scope.asOf} · 逾期未付款 {wanText(due.total)} 万元
                     {due.missingFx ? ` · ${due.missingFx} 笔未取得折人民币` : ""}
-                    {due.missingDue ? ` · ${due.missingDue} 笔缺少应付日期，未计入逾期` : ""}
+                    {due.missingDue ? ` · ${missingDueText(due.missingDue)}` : ""}
                   </p>
                 ) : (
                   <div className="mb-1 space-y-1 text-xs leading-5 text-[#5b6b85]" data-testid="fund-due-coverage">
@@ -811,14 +813,17 @@ export function FundsPage() {
                     </thead>
                     <tbody>
                       {slice(dueSorted).map((r) => (
-                        <tr key={r.id} className="h-10 border-b border-[#f0f3f8]" data-nature={r.nature}>
-                          <td className="truncate pr-2">{orgDisplayName(r.orgId)}</td>
-                          <td className="truncate pr-2" title={r.natureRaw ?? ""}>
-                            {r.creditor}
-                            {isSupplementPayable(r.id) ? <SupTag /> : null}
+                        <tr key={r.id} className="h-10 border-b border-[#f0f3f8]" data-nature={r.nature ?? ""}>
+                          <td className="truncate pr-2" title={orgDisplayName(r.orgId)}>
+                            {orgDisplayName(r.orgId)}
                           </td>
-                          <td>{r.nature}</td>
-                          <td className="truncate pr-2">{r.matter}</td>
+                          <td className="truncate pr-2" title={r.creditor}>
+                            {r.creditor}
+                          </td>
+                          <td>{r.nature ?? "—"}</td>
+                          <td className="truncate pr-2" title={r.matter}>
+                            {r.matter}
+                          </td>
                           <td className="num">{r.due ?? "—"}</td>
                           <td className="num text-right">{wanText(r.overdueCny)}</td>
                           <td className="num text-right">{r.days == null ? "—" : r.days}</td>
@@ -874,7 +879,7 @@ export function FundsPage() {
         {felim === "1" && elim && (
           <ElimTable
             rows={elim.rows}
-            head={`${OCF_BASIS} · ${elim.period} · 金额单位：万元${ffocus ? ` · 当前：${orgDisplayName(ffocus)}` : ""}`}
+            head={`${elim.period} · 金额单位：万元 · 当前组织：${orgDisplayName(ffocus || scope.orgId)}${ffocus || scope.sub ? "（含下级）" : "（仅本级）"}`}
             onOpen={(id) => patch({ ffocus: id })}
             note={elim.issue ? `${elim.issue}，相关行与合计显示“—”。` : undefined}
             empty={elim.covered ? undefined : "未取得该期间资金单据"}

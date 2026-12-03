@@ -1,6 +1,7 @@
 /**
  * 资金页局部重建新增的合成样本（批次 SYN-2026H2-FUNDS）。
- * 全部为演示用合成数据，不代表任何真实系统或真实协议；页面中以“合成补充”标注。
+ * 全部为演示用合成数据，不代表任何真实系统或真实协议；业务区域不逐条标注，
+ * 统一由页面底部“合成数据”标识和“数据说明”说明。
  */
 import { seed } from "./seed";
 import type {
@@ -42,6 +43,7 @@ function supSource(id: string, system: string, bizDate: string): Source {
 
 /* ---------------- 1. 金融服务框架协议存款限额 ---------------- */
 
+/** DQ-2026 的 20 亿元为 Demo 演示参数，不代表真实协议限额。 */
 export const depositQuotas: DepositQuota[] = [
   {
     id: "DQ-2025",
@@ -55,7 +57,7 @@ export const depositQuotas: DepositQuota[] = [
   {
     id: "DQ-2026",
     agreement: "金融服务框架协议（2026—2027年度，合成）",
-    amount: 1_200_000_000,
+    amount: 2_000_000_000,
     effective: "2026-07-01",
     expiry: "2027-06-30",
     src: "SRC-SUP-QUOTA",
@@ -179,6 +181,24 @@ export const supplementAccountLists: { name: string; accounts: Account[] }[] = [
   { name: "补充银行账户清单", accounts: extraBankList },
 ];
 
+/**
+ * 原 V2.3 合成账户主数据中缺失的分类属性（Demo 主数据补齐）。只补空字段，已有值不覆盖；
+ * 未补齐的空字段在分布中仍显示为缺失类别，不自动归入某一类。
+ */
+export const accountMasterPatches: Record<
+  string,
+  Partial<Pick<Account, "region" | "country" | "acctType" | "bankNature" | "usage">>
+> = {
+  "ACC-J-1": { region: "境内", country: "中国", acctType: "基本户" },
+  /* 以下账户原只有说明性文字，没有登记账户用途 */
+  "ACC-HQ-FC": { usage: "资金归集存款" },
+  "ACC-C-FC": { usage: "资金归集存款" },
+  "ACC-D-FC": { usage: "资金归集存款" },
+  "ACC-F-FC": { usage: "资金归集存款" },
+  "ACC-HQ-2-EUR": { usage: "外币结算" },
+  "ACC-OV-CNY": { usage: "跨境人民币结算" },
+};
+
 /** 各快照日余额（原币，元），顺序同 SNAP_DATES。 */
 const balancePlan: Record<string, number[]> = {
   "ACC-HQ-PARTY": [3_620_000, 3_710_000, 3_804_000, 3_655_000, 3_742_000, 3_830_000, 3_912_000, 4_065_000],
@@ -208,15 +228,26 @@ export const supplementFx: FxRate[] = SNAP_DATES.map((date, i) => ({
 
 /* ---------------- 3. 供应商主数据与外资应付 ---------------- */
 
+type SupplierInput = Omit<SupplierMaster, "syn" | "aliases"> & { aliases?: string[] };
+const supplier = (s: SupplierInput): SupplierMaster => ({ ...s, aliases: [s.name, ...(s.aliases ?? [])], syn: SUP_BATCH });
+
+/**
+ * name 为展示名称；aliases 为应付台账中登记的来源名称（含人为添加的属性说明）。
+ * 中小企业是企业规模，不决定企业性质；natureSource 注明“Demo 补齐”的为按模拟业务背景补登的性质。
+ */
 export const supplierMaster: SupplierMaster[] = [
-  { name: "海工装备配套公司（国企）", nature: "国企", natureSource: "供应商主数据：国有控股", syn: SUP_BATCH },
-  { name: "海外国企供应商", nature: "国企", natureSource: "供应商主数据：国有控股", syn: SUP_BATCH },
-  { name: "民营船舶服务社", nature: "民营", natureSource: "供应商主数据：民营", syn: SUP_BATCH },
-  { name: "加工服务供应商", nature: "民营", natureSource: "供应商主数据：民营", syn: SUP_BATCH },
-  { name: "缺少到期日的民营供应商", nature: "民营", natureSource: "供应商主数据：民营", syn: SUP_BATCH },
-  { name: "未标注性质供应商", nature: null, natureSource: "供应商主数据未标注企业性质", syn: SUP_BATCH },
-  { name: "外资海洋装备服务商（合成）", nature: "外资", natureSource: "供应商主数据：外商投资", syn: SUP_BATCH },
-  { name: "外资检测认证机构（合成）", nature: "外资", natureSource: "供应商主数据：外商投资", syn: SUP_BATCH },
+  supplier({ code: "GYS-0001", name: "海工装备配套公司", aliases: ["海工装备配套公司（国企）"], nature: "国企", scale: null, natureSource: "供应商主数据：国有控股" }),
+  supplier({ code: "GYS-0002", name: "海外国企供应商", nature: "国企", scale: null, natureSource: "供应商主数据：国有控股" }),
+  supplier({ code: "GYS-0003", name: "民营船舶服务社", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
+  supplier({ code: "GYS-0004", name: "加工服务供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
+  supplier({ code: "GYS-0005", name: "缺少到期日的民营供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营" }),
+  supplier({ code: "GYS-0006", name: "未标注性质供应商", nature: "民营", scale: null, natureSource: "供应商主数据：民营（Demo 补齐）" }),
+  supplier({ code: "GYS-0007", name: "外资海洋装备服务商", aliases: ["外资海洋装备服务商（合成）"], nature: "外资", scale: null, natureSource: "供应商主数据：外商投资" }),
+  supplier({ code: "GYS-0008", name: "外资检测认证机构", aliases: ["外资检测认证机构（合成）"], nature: "外资", scale: null, natureSource: "供应商主数据：外商投资" }),
+  supplier({ code: "GYS-0009", name: "钢构分包商甲", aliases: ["钢构分包商甲（中小企业）"], nature: "民营", scale: "中小企业", natureSource: "供应商主数据：民营（Demo 补齐）" }),
+  supplier({ code: "GYS-0010", name: "设备维保商乙", aliases: ["设备维保商乙（中小企业）"], nature: "国企", scale: "中小企业", natureSource: "供应商主数据：地方国有控股（Demo 补齐）" }),
+  supplier({ code: "GYS-0011", name: "检测服务商丙", aliases: ["检测服务商丙（中小企业）"], nature: "外资", scale: "中小企业", natureSource: "供应商主数据：外商投资（Demo 补齐）" }),
+  supplier({ code: "GYS-0012", name: "物流服务商丁", aliases: ["物流服务商丁（中小企业）"], nature: "民营", scale: "中小企业", natureSource: "供应商主数据：民营（Demo 补齐）" }),
 ];
 
 export const supplementPayables: PayableObligation[] = [
