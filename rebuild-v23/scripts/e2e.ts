@@ -1,11 +1,10 @@
 /**
  * 页面端到端核对：在本地预览上打开综合总览和资金管理页，
- * 核对两页数字一致、单据可打开、截至日不取未来数据。
+ * 核对两页数字一致、收付款逐笔明细下钻、截至日不取未来数据。
  * 前提：npm run preview 已在 4180 端口运行。用法：npm run e2e
  */
 import puppeteer, { type Page } from "puppeteer-core";
 import { db } from "@/data";
-import { fundDocOf } from "@/lib/funds";
 
 const BASE = process.env.PREVIEW_URL ?? "http://127.0.0.1:4180/cooec-dashboard/v23";
 const CHROME = process.env.CHROME_PATH ?? "/usr/local/bin/google-chrome";
@@ -59,47 +58,50 @@ async function main() {
     }
   }
 
-  /* 一笔内部经营付款及其对应收款：从流水打开单据 */
-  for (const id of ["TX-SI-01-P", "TX-SI-01-R"]) {
-    const tx = db.transactions.find((t) => t.id === id)!;
-    const acc = db.accounts.find((a) => a.id === tx.accountId)!;
-    await open(page, `/funds/?org=HQ&sub=1&asof=${tx.date}&ftab=flow&fspan=day&fflow=self:${acc.orgId}&ftx=${acc.id}`);
-    const btn = await page.$(`tr[data-tx="${id}"] [data-testid="fund-tx-doc"]`);
-    await btn?.click();
-    await page.waitForSelector('[data-testid="fund-doc"]', { timeout: 3000 }).catch(() => null);
-    const doc = await page.$eval('[data-testid="fund-doc"]', (el) => (el as HTMLElement).innerText).catch(() => "");
-    const want = fundDocOf(id)!;
+  /* 收付款：所属单位 → 账户 → 逐笔明细（原 V2.3 六列表格，无单据弹窗），返回上一级保留查询条件 */
+  for (const span of ["month", "day"] as const) {
+    const asof = span === "month" ? "2026-08-31" : "2026-08-18";
+    const start = `/funds/?org=HQ&sub=1&asof=${asof}&ftab=flow&fspan=${span}`;
+    await open(page, start);
+    const params = () => Object.fromEntries(new URL(page.url()).searchParams);
+    const base = params();
+    await page.$eval('[data-testid="fund-flow-units"] tbody tr button', (b) => (b as HTMLElement).click());
+    await new Promise((r) => setTimeout(r, 300));
+    const atUnit = params();
+    await page.$eval('[data-testid="fund-flow"] table tbody tr button', (b) => (b as HTMLElement).click());
+    await new Promise((r) => setTimeout(r, 300));
+    const atAcc = params();
+    const head = await page.$$eval('[data-testid="fund-flow-tx"] thead th', (ths) => ths.map((t) => (t as HTMLElement).innerText.trim()));
+    const shown = await page.$$eval('[data-testid="fund-flow-tx"] tbody tr', (trs) => trs.length);
+    const from = span === "month" ? `${asof.slice(0, 8)}01` : asof;
+    const expected = db.transactions.filter(
+      (t) => t.accountId === atAcc.ftx && t.status === "success" && !t.internal && t.date >= from && t.date <= asof,
+    ).length;
+    const pagerText = (await text(page, "fund-flow-pager")) ?? "";
+    const total = Number(pagerText.match(/共 (\d+) 条/)?.[1] ?? shown);
+    const noDialog = (await page.$('[role="dialog"]')) == null;
+    const noDocUi = !(await page.evaluate(() => document.body.innerText.includes("查看单据") || document.body.innerText.includes("未关联单据")));
     check(
-      `单据 · 从流水 ${id}（${tx.direction === "in" ? "收款" : "付款"}）打开${want.kind}`,
-      !!btn && doc.includes(want.no) && doc.includes(want.kind) && /\*{4}/.test(doc) && page.url().includes(`fdoc=${id}`),
-      doc.replace(/\s+/g, " ").slice(0, 160),
+      `收付款 · ${span === "month" ? "当月累计" : "当日"} · 点账户后在当前区域直接显示逐笔明细（六列，无单据按钮和弹窗）`,
+      head.join("|") === "日期|收付|对方|原币|折人民币（万元）|摘要" && noDialog && noDocUi && total === expected && !!atAcc.ftx,
+      `${atUnit.fflow} → ${atAcc.ftx}：明细 ${total} 笔（数据 ${expected} 笔）；表头 ${head.join("、")}`,
+    );
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "返回上一级")?.click());
+    await new Promise((r) => setTimeout(r, 300));
+    const back1 = params();
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "返回上一级")?.click());
+    await new Promise((r) => setTimeout(r, 300));
+    const back2 = params();
+    const same = (x: Record<string, string>, y: Record<string, string>) => JSON.stringify(x) === JSON.stringify(y);
+    check(
+      `收付款 · ${span === "month" ? "当月累计" : "当日"} · 返回上一级逐级回到账户列表、单位列表，保留组织、日期、当日/当月累计等查询条件`,
+      same(back1, atUnit) && same(back2, base) && !!(await page.$('[data-testid="fund-flow-units"]')),
+      new URLSearchParams(back2).toString(),
     );
   }
-
-  /* 借款、投资类流水：有确认单即可打开，标明不计入经营现金流 */
-  for (const cat of ["偿还借款本金", "借款提款", "投资项目付款"]) {
-    const tx = db.transactions.find((t) => t.category === cat && t.date >= "2026-01-01" && fundDocOf(t.id))!;
-    const acc = db.accounts.find((a) => a.id === tx.accountId)!;
-    await open(page, `/funds/?org=HQ&sub=1&asof=${tx.date}&ftab=flow&fspan=day&fflow=self:${acc.orgId}&ftx=${acc.id}`);
-    await page.$(`tr[data-tx="${tx.id}"] [data-testid="fund-tx-doc"]`).then((b) => b?.click());
-    await page.waitForSelector('[data-testid="fund-doc"]', { timeout: 3000 }).catch(() => null);
-    const doc = await page.$eval('[data-testid="fund-doc"]', (el) => (el as HTMLElement).innerText.replace(/\s+/g, " ")).catch(() => "");
-    check(
-      `单据 · ${cat}流水 ${tx.id} 可打开确认单，标明不计入经营现金流`,
-      doc.includes(fundDocOf(tx.id)!.no) && doc.includes("不计入经营现金流"),
-      doc.match(/现金流量分类 \S+/)?.[0] ?? doc.slice(0, 80),
-    );
-  }
-
-  /* 确认单台账起点之前的流水：未关联单据 */
   {
-    const tx = db.transactions.find(
-      (t) => t.date < "2026-01-01" && !t.internal && t.status === "success" && db.sources[`SRC-TX-${t.date.slice(0, 7)}`],
-    )!;
-    const acc = db.accounts.find((a) => a.id === tx.accountId)!;
-    await open(page, `/funds/?org=HQ&sub=1&asof=${tx.date}&ftab=flow&fspan=day&fflow=self:${acc.orgId}&ftx=${acc.id}`);
-    const nodoc = await page.$(`tr[data-tx="${tx.id}"] [data-testid="fund-tx-nodoc"]`);
-    check(`单据 · ${tx.date} 的流水 ${tx.id}（确认单台账 2026-01-01 起）显示“未关联单据”`, !!nodoc && !fundDocOf(tx.id));
+    await open(page, "/funds/?org=HQ&sub=1&asof=2026-08-18&ftab=flow&fspan=day&fflow=self:HQ&ftx=ACC-HQ-1&fdoc=TX-SI-01-P");
+    check("收付款 · 旧链接带 fdoc 参数时不再弹出单据详情", (await page.$('[role="dialog"]')) == null && !!(await page.$('[data-testid="fund-flow-tx"]')));
   }
 
   /* 经营现金流下钻：查看下级、返回上一级 */

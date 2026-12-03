@@ -36,7 +36,7 @@ import {
 } from "@/lib/funds";
 import { monthEndLabel, monthLabel, orgDisplayName, reportScope, reportWindow, scopeOrgIds, subtree, windowComplete, windowLabel } from "@/lib/org";
 import { usePatchParams, useParam, useScope } from "@/lib/scope";
-import { Modal, Sheet } from "../overlays";
+import { Sheet } from "../overlays";
 import { Chip, Empty, Segmented } from "../ui";
 
 const supPayables = new Set(
@@ -49,7 +49,6 @@ import {
   ElimTable,
   FlowAccounts,
   FlowUnits,
-  DocDetail,
   MetricRows,
   Pager,
   SupTag,
@@ -266,7 +265,6 @@ export function FundsPage() {
   const [fadj] = useParam("fadj");
   const [fbankorg] = useParam("fbankorg");
   const [fbankself] = useParam("fbankself");
-  const [fdoc] = useParam("fdoc");
 
   const tab = ftab === "flow" || ftab === "day" ? "flow" : ftab === "due" || ftab === "sme" ? "due" : "bank";
   const dim: Dim = DIMENSIONS.some((d) => d.value === fdim) ? (fdim as Dim) : "institution";
@@ -306,11 +304,10 @@ export function FundsPage() {
       if (fbankorg) p.fbankorg = null;
       if (fbankself) p.fbankself = null;
       if (fduehist) p.fduehist = null;
-      if (fdoc) p.fdoc = null;
     }
     if (stale) p.fkey = null;
     if (Object.keys(p).length) patch(p);
-  }, [scopeKey, patch, fkey, pick, fflow, ftx, fdetail, fadj, ffocus, fbankorg, fbankself, fduehist, fdoc]);
+  }, [scopeKey, patch, fkey, pick, fflow, ftx, fdetail, fadj, ffocus, fbankorg, fbankself, fduehist]);
 
   const filtered = pick ? acctRows.filter((r) => bucketKey(r, dim) === pick) : acctRows;
   const noSnapshot = filtered.length > 0 && filtered.every((r) => !r.snapshot);
@@ -764,7 +761,7 @@ export function FundsPage() {
                   total === 0 ? (
                     <Empty text="该期间没有收付款" />
                   ) : ftx ? (
-                    <TxTable rows={slice(txRows)} onDoc={(id) => patch({ fdoc: id })} />
+                    <TxTable rows={slice(txRows)} />
                   ) : fflow ? (
                     <FlowAccounts rows={slice(accFlows.accounts)} onOpen={(id) => patch({ ftx: id })} />
                   ) : (
@@ -885,9 +882,6 @@ export function FundsPage() {
         )}
         {felim === "1" && !elim && <Empty text="未取得完整累计月份" />}
       </Sheet>
-      <Modal open={!!fdoc} onOpenChange={(o) => !o && patch({ fdoc: null })} title="单据明细" className="max-w-lg sm:max-w-lg">
-        {fdoc ? <DocDetail txId={fdoc} /> : null}
-      </Modal>
     </div>
   );
 }

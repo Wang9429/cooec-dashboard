@@ -3,7 +3,7 @@
 import { db } from "@/data";
 import type { Transaction } from "@/data/types";
 import { fmt, fmtPct, fmtWan, toWan } from "@/lib/format";
-import { ccyLabel, counterpartyClass, fundDocOf, isSupplement, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
+import { ccyLabel, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
 import { displayLabel, orgDisplayName } from "@/lib/org";
 import { Empty } from "../ui";
 
@@ -265,8 +265,7 @@ export function FlowAccounts({
   );
 }
 
-export function TxTable({ rows, onDoc }: { rows: Transaction[]; onDoc?: (txId: string) => void }) {
-  const linked = (id: string) => !!fundDocOf(id);
+export function TxTable({ rows }: { rows: Transaction[] }) {
   return (
     <table className="w-full table-fixed text-sm" data-testid="fund-flow-tx">
       <thead className="text-xs text-[#5b6b85]">
@@ -275,9 +274,8 @@ export function TxTable({ rows, onDoc }: { rows: Transaction[]; onDoc?: (txId: s
           <th className="text-left font-medium">收付</th>
           <th className="text-left font-medium">对方</th>
           <th className="text-right font-medium">原币</th>
-          <th className="text-right font-medium">折人民币</th>
-          <th className="text-left font-medium">摘要</th>
-          {onDoc ? <th className="w-[11%] text-right font-medium">单据</th> : null}
+          <th className="text-right font-medium">折人民币（万元）</th>
+          <th className="pl-4 text-left font-medium">摘要</th>
         </tr>
       </thead>
       <tbody>
@@ -294,25 +292,7 @@ export function TxTable({ rows, onDoc }: { rows: Transaction[]; onDoc?: (txId: s
                 {ccyLabel(t.ccy)} {fmt(t.amount, 2)}
               </td>
               <td className="num text-right">{wanText(txCny(t))}</td>
-              <td className="truncate">{t.memo || "—"}</td>
-              {onDoc ? (
-                <td className="text-right">
-                  {linked(t.id) ? (
-                    <button
-                      type="button"
-                      data-testid="fund-tx-doc"
-                      className="text-[#2457a7] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
-                      onClick={() => onDoc(t.id)}
-                    >
-                      查看单据
-                    </button>
-                  ) : (
-                    <span className="text-[#8a99ad]" data-testid="fund-tx-nodoc">
-                      未关联单据
-                    </span>
-                  )}
-                </td>
-              ) : null}
+              <td className="truncate pl-4">{t.memo || "—"}</td>
             </tr>
           );
         })}
@@ -329,46 +309,5 @@ export function SupTag() {
     >
       合成补充
     </span>
-  );
-}
-
-/** 收款确认单／付款确认单只读明细 */
-export function DocDetail({ txId }: { txId: string }) {
-  const doc = fundDocOf(txId);
-  if (!doc) return <Empty text="未关联单据" />;
-  const acc = db.accounts.find((a) => a.id === doc.accountId);
-  const own = `${orgDisplayName(doc.orgId)}${acc ? ` · ${acc.name}` : ""}`;
-  const items: [string, string][] = [
-    ["单据编号", doc.no],
-    ["单据类型", doc.kind],
-    ["业务日期", doc.bizDate],
-    ["管理单位", orgDisplayName(doc.orgId)],
-    [doc.direction === "in" ? "收款方" : "付款方", own],
-    [doc.direction === "in" ? "收款账号" : "付款账号", acc?.maskedNo ?? "—"],
-    [doc.direction === "in" ? "付款方" : "收款方", doc.counterparty],
-    [doc.direction === "in" ? "付款账号" : "收款账号", doc.counterpartyAccount],
-    ["对方单位编码", doc.counterpartyCode ? `${doc.counterpartyCode}（${counterpartyClass(doc.counterpartyCode)}）` : "未填（未识别）"],
-    ["现金流量分类", `${doc.cashFlowClass}${doc.cashFlowClass === "经营活动" ? "（计入经营现金流）" : "（不计入经营现金流）"}`],
-    ["币种", ccyLabel(doc.ccy)],
-    ["原币金额", fmt(doc.amount, 2)],
-    ["折人民币（万元）", wanText(txCny({ amount: doc.amount, ccy: doc.ccy, date: doc.bizDate }))],
-    ["摘要", doc.summary],
-  ];
-  return (
-    <div data-testid="fund-doc" data-doc={doc.no}>
-      <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
-        {items.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-[#5b6b85]">{k}</dt>
-            <dd className={`min-w-0 break-all text-[#17325c] ${/金额|账号|编号|日期|万元/.test(k) ? "num" : ""}`}>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {isSupplement(doc) ? (
-        <p className="mt-3 text-xs text-[#5b6b85]">
-          <SupTag /> 单据为新增合成样本，按流水编号关联。
-        </p>
-      ) : null}
-    </div>
   );
 }

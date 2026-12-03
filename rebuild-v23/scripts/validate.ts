@@ -225,19 +225,19 @@ for (const [label, s] of SCOPES) {
   );
 }
 
-/* ---------- 4. 单据：收款单、付款单打开；无关联时“未关联单据” ---------- */
+/* ---------- 4. 确认单与流水的关联（底层数据；页面不展示单据详情） ---------- */
 {
   const recvTx = db.transactions.find((t) => t.direction === "in" && fundDocOf(t.id))!;
   const payTx = db.transactions.find((t) => t.direction === "out" && fundDocOf(t.id))!;
   const r = fundDocOf(recvTx.id)!;
   const p = fundDocOf(payTx.id)!;
   check(
-    `单据 · 收款流水 ${recvTx.id} 打开收款确认单`,
+    `单据 · 收款流水 ${recvTx.id} 关联收款确认单`,
     r.kind === "收款确认单" && r.amount === recvTx.amount && r.ccy === recvTx.ccy && r.bizDate === recvTx.date,
     `${r.no} ${ccyLabel(r.ccy)} ${r.amount}`,
   );
   check(
-    `单据 · 付款流水 ${payTx.id} 打开付款确认单`,
+    `单据 · 付款流水 ${payTx.id} 关联付款确认单`,
     p.kind === "付款确认单" && p.amount === payTx.amount && p.accountId === payTx.accountId,
     `${p.no} ${ccyLabel(p.ccy)} ${p.amount}`,
   );
@@ -245,7 +245,7 @@ for (const [label, s] of SCOPES) {
     const t = db.transactions.find((x) => x.category === cat && x.date >= "2026-01-01")!;
     const d = fundDocOf(t.id);
     check(
-      `单据 · ${cat}流水 ${t.id} 有关联确认单即可打开，但不计入经营现金流`,
+      `单据 · ${cat}流水 ${t.id} 有关联确认单，但不计入经营现金流`,
       !!d && d.cashFlowClass !== "经营活动",
       d ? `${d.no}，${d.cashFlowClass}` : "未关联",
     );
@@ -257,7 +257,7 @@ for (const [label, s] of SCOPES) {
     `${in2026.length} 笔`,
   );
   const old = db.transactions.find((t) => t.date < "2026-01-01")!;
-  check("单据 · 确认单台账起点（2026-01-01）之前的流水显示“未关联单据”", !fundDocOf(old.id), `${old.id} ${old.date}`);
+  check("单据 · 确认单台账起点（2026-01-01）之前的流水没有关联确认单", !fundDocOf(old.id), `${old.id} ${old.date}`);
   const ids = db.fundDocs.map((d) => d.txId);
   check(
     "单据 · 只按流水编号关联（每张单据一个流水编号，无重复，无按金额匹配）",
