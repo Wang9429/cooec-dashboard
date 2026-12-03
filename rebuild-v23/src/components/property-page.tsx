@@ -7,7 +7,7 @@ import { classBoard, filingRows, investorMix, paginate, type ClassBoard, type Fi
 import { useScope } from "@/lib/scope";
 
 /** 出资人扇区配色：按出资比例从高到低依次取色，以页面主色蓝为首。 */
-const INVESTOR_COLORS = ["#2F6FE4", "#62A0F5", "#1AA6A0", "#A8C4EE", "#E6B325", "#7A4EA3", "#5e6d82"];
+const INVESTOR_COLORS = ["#2F6FE4", "#74AEF5", "#14A398", "#BDD3F3", "#E6B325", "#7A4EA3", "#5e6d82"];
 const UNCOVERED = "#dfe6ef";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -35,6 +35,61 @@ function arcPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1:
   return `M ${x1} ${y1} A ${r1} ${r1} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r0} ${r0} 0 ${large} 0 ${x4} ${y4} Z`;
 }
 
+const RING = { cx: 110, cy: 110, r0: 44, r1: 92 };
+const LABEL_R = (RING.r0 + RING.r1) / 2;
+const LABEL_FONT = 14;
+const LABEL_PAD = 3;
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const DARK_TEXT = "#14305a";
+/** 扇区内文字取白色与深蓝中对比度较高者。 */
+const labelColor = (fill: string) => {
+  const l = luminance(fill);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance(DARK_TEXT) + 0.05) ? "#fff" : DARK_TEXT;
+};
+
+const ringLabel = (percent: number) => (Math.abs(percent - 100) < 1e-9 ? "100%" : `${fmt(percent, 1)}%`);
+
+/** 按字形估算文字框，检查其四角与各边中点是否全部落在扇区内（留出内边距）。 */
+function labelFits(text: string, a0: number, a1: number, mid: number): boolean {
+  const w = [...text].reduce((t, ch) => t + (ch === "." ? 0.3 : ch === "%" ? 0.9 : 0.62), 0) * LABEL_FONT;
+  const h = LABEL_FONT * 0.8;
+  const x = RING.cx + LABEL_R * Math.cos(mid);
+  const y = RING.cy + LABEL_R * Math.sin(mid);
+  const full = a1 - a0 >= 2 * Math.PI - 0.001;
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+    const px = x + (dx * w) / 2 - RING.cx;
+    const py = y + (dy * h) / 2 - RING.cy;
+    const r = Math.hypot(px, py);
+    if (r < RING.r0 + LABEL_PAD || r > RING.r1 - LABEL_PAD) return false;
+    if (full) continue;
+    let ang = Math.atan2(py, px);
+    while (ang < a0) ang += 2 * Math.PI;
+    if (ang > a1) return false;
+    if (Math.min(ang - a0, a1 - ang) * r < LABEL_PAD) return false;
+  }
+  return true;
+}
+
+/**
+ * 环内标签位置：优先扇区角度中点；圆环左右两侧径向空间不足以横排文字时，在扇区内向两侧逐步偏移寻找能完整容纳的位置。
+ * 扇区内任何位置都放不下时返回 null，该比例只在图例中展示。
+ */
+function labelAngle(text: string, a0: number, a1: number): number | null {
+  if (a1 - a0 >= 2 * Math.PI - 0.001) return labelFits(text, a0, a1, -Math.PI / 2) ? -Math.PI / 2 : null;
+  const mid = (a0 + a1) / 2;
+  const step = Math.PI / 90;
+  for (let k = 0; k * step <= (a1 - a0) / 2; k++)
+    for (const ang of k === 0 ? [mid] : [mid - k * step, mid + k * step]) if (labelFits(text, a0, a1, ang)) return ang;
+  return null;
+}
+
 function InvestorDonut({ mix }: { mix: InvestorMix }) {
   const parts =
     mix.kind === "ok"
@@ -56,9 +111,9 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
   return (
     <div
       data-testid="prop-investor-donut"
-      className="flex min-h-0 min-w-0 flex-1 items-center justify-center gap-4 py-1 min-[1440px]:gap-6 min-[1800px]:gap-9"
+      className="flex min-h-0 min-w-0 flex-1 items-center justify-center gap-5 min-[1440px]:gap-8 min-[1800px]:gap-12"
     >
-      <svg viewBox="16 16 188 188" className="aspect-square h-full max-h-[264px] min-h-0 min-w-0 shrink">
+      <svg viewBox="16 16 188 188" className="aspect-square h-[85%] min-h-0 min-w-0 shrink">
         {state ? (
           <>
             <circle cx="110" cy="110" r="78" fill="none" stroke="#e6edf6" strokeWidth="28" />
@@ -70,11 +125,29 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
           <>
             {arcs.map((s) => {
               const full = s.sweep >= 2 * Math.PI - 0.001;
+              const text = ringLabel(s.percent);
+              const mid = s.key === "__uncovered" ? null : labelAngle(text, s.a0, s.a1);
               return (
                 <g key={s.key}>
-                  <path d={arcPath(110, 110, 52, 92, s.a0, s.a1)} fill={s.color} data-full={full ? "1" : "0"} data-investor={s.label}>
+                  <path d={full ? arcPath(RING.cx, RING.cy, RING.r0, RING.r1, 0, 2 * Math.PI) : arcPath(RING.cx, RING.cy, RING.r0, RING.r1, s.a0, s.a1)} fill={s.color} data-full={full ? "1" : "0"} data-investor={s.label}>
                     <title>{`${s.label} ${pct(s.percent)}`}</title>
                   </path>
+                  {mid != null && (
+                    <text
+                      data-testid="prop-investor-label"
+                      x={r2(RING.cx + LABEL_R * Math.cos(mid))}
+                      y={r2(RING.cy + LABEL_R * Math.sin(mid))}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={labelColor(s.color)}
+                      fontSize={LABEL_FONT}
+                      fontFamily="Inter, sans-serif"
+                      fontWeight="600"
+                      className="pointer-events-none"
+                    >
+                      {text}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -84,15 +157,15 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
       {parts.length > 0 && (
         <ul
           data-testid="prop-investor-legend"
-          className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-2 text-[13px] text-[#3e4f6d] min-[1800px]:gap-y-2.5 min-[1800px]:text-[14px]"
+          className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-2.5 text-[13px] text-[#3e4f6d] min-[1440px]:gap-y-3 min-[1440px]:text-[14px] min-[1800px]:gap-x-2.5 min-[1800px]:gap-y-4 min-[1800px]:text-[16px]"
         >
           {parts.map((p) => (
             <li key={p.key} className="col-span-3 grid grid-cols-subgrid items-center">
-              <span className="size-2.5 rounded-full" style={{ background: p.color }} />
+              <span className="size-2.5 rounded-full min-[1800px]:size-3" style={{ background: p.color }} />
               <span className="truncate" title={p.label}>
                 {p.label}
               </span>
-              <span className="num pl-3 text-right text-[#17325c]">{pct(p.percent)}</span>
+              <span className="num pl-4 text-right font-medium text-[#17325c]">{pct(p.percent)}</span>
             </li>
           ))}
         </ul>

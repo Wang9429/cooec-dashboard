@@ -349,6 +349,19 @@ async function main() {
           legend: legend.map((li) => li.innerText.replace(/\s+/g, " ").trim()),
           arcs: [...left.querySelectorAll("path[data-investor]")].map((p) => `${p.getAttribute("data-investor")}:${p.getAttribute("data-full")}:${(p as SVGPathElement).getAttribute("fill")}`),
           svgText: [...left.querySelectorAll("svg text")].map((t) => t.textContent),
+          labels: (() => {
+            const ts = [...left.querySelectorAll('[data-testid="prop-investor-label"]')] as SVGTextElement[];
+            const boxes = ts.map((t) => t.getBBox());
+            return ts.map((t, i) => {
+              const path = t.parentElement!.querySelector("path") as SVGPathElement;
+              const b = boxes[i];
+              const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height], [b.x + b.width / 2, b.y + b.height / 2]];
+              const inside = pts.every(([x, y]) => path.isPointInFill(new DOMPoint(x, y)));
+              const overlap = boxes.some((o, j) => j !== i && o.x < b.x + b.width && b.x < o.x + o.width && o.y < b.y + b.height && b.y < o.y + o.height);
+              return { text: t.textContent ?? "", fill: t.getAttribute("fill"), sector: path.getAttribute("fill"), inside, overlap, px: Math.round(t.getBoundingClientRect().height) };
+            });
+          })(),
+          legendFont: parseFloat(getComputedStyle(left.querySelector('[data-testid="prop-investor-legend"]') ?? left).fontSize),
           leftText: left.innerText,
           overlap,
           clipped,
@@ -390,16 +403,26 @@ async function main() {
       );
       const L = u.layout;
       check(
-        `出资人构成 · ${w}×${h} · 环图按卡片可用高度放大（直径 ≥ 内容区高度 85%），环图与图例整体水平居中；图例名称左对齐、比例右对齐，两者最小间距不超过 16px`,
-        L.ring >= L.boxH * 0.85 && Math.abs(L.sideGap[0] - L.sideGap[1]) <= 4 && L.nameLeft === 1 && L.pctRight === 1 && L.nameGap <= 16,
-        `环图直径 ${L.ring}px／内容区高 ${L.boxH}px；左右留白 ${L.sideGap.join("／")}px；名称与比例最小间距 ${L.nameGap}px`,
+        `出资人构成 · ${w}×${h} · 环图直径为内容区高度的 78%—87%，环图与图例整体水平居中；图例名称左对齐、比例右对齐，字号不小于 13px`,
+        L.ring >= L.boxH * 0.78 && L.ring <= L.boxH * 0.87 && Math.abs(L.sideGap[0] - L.sideGap[1]) <= 4 && L.nameLeft === 1 && L.pctRight === 1 && L.nameGap <= 20 && u.legendFont >= 13,
+        `环图直径 ${L.ring}px／内容区高 ${L.boxH}px（${Math.round((L.ring / L.boxH) * 100)}%）；左右留白 ${L.sideGap.join("／")}px；图例字号 ${u.legendFont}px`,
+      );
+      check(
+        `出资人构成 · ${w}×${h} · 环内显示一位小数比例 53.4%、30.8%、13.6%，2.26% 扇区空间不足不显示；文字完整落在所属扇区内、互不重叠，字高不小于 14px`,
+        u.labels.map((l) => l.text).join() === "53.4%,30.8%,13.6%" && u.labels.every((l) => l.inside && !l.overlap && l.px >= 14),
+        u.labels.map((l) => `${l.text}（${l.inside ? "在扇区内" : "越界"}，${l.px}px）`).join("、"),
       );
     }
     const u = await upper();
     check(
-      "出资人构成 · 环图中心留空，环内无任何文字；左侧不再显示全资企业等关系图例",
-      u.svgText.length === 0 && !u.leftText.includes("出资构成") && RELS.every((r) => !u.leftText.includes(r)),
+      "出资人构成 · 环图中心留空，环图内只有扇区比例；左侧不再显示全资企业等关系图例",
+      u.svgText.length === u.labels.length && u.labels.every((l) => l.inside) && !u.leftText.includes("出资构成") && RELS.every((r) => !u.leftText.includes(r)),
       `环图文字 ${u.svgText.join("、")}`,
+    );
+    check(
+      "出资人构成 · 深色扇区（主蓝）用白字，浅色扇区用深色字",
+      u.labels.find((l) => l.sector === "#2F6FE4")?.fill === "#fff" && u.labels.filter((l) => l.sector === "#74AEF5").every((l) => l.fill !== "#fff"),
+      u.labels.map((l) => `${l.text} ${l.sector}→${l.fill}`).join("、"),
     );
     check(
       "出资人构成 · 扇区使用蓝色系配色，最大出资人为主色 #2F6FE4",
@@ -420,16 +443,16 @@ async function main() {
       `列宽 ${u.classWidths.join("／")}%；${u.classAlign.join("，")}`,
     );
     const cases: [string, string, (x: Awaited<ReturnType<typeof upper>>) => boolean, string][] = [
-      ["ORG-A", "所属单位A：左侧为所属法人A（海油工程本体 100%，整环单色），右侧 4 户", (x) => x.subject.startsWith("所属法人A ·") && x.arcs.length === 1 && x.arcs[0].includes(":1:") && x.total === "4", ""],
+      ["ORG-A", "所属单位A：左侧为所属法人A（海油工程本体 100%，整环单色，环内显示 100%），右侧 4 户", (x) => x.subject.startsWith("所属法人A ·") && x.arcs.length === 1 && x.arcs[0].includes(":1:") && x.labels.map((l) => l.text).join() === "100%" && x.labels[0].inside && x.total === "4", ""],
       ["ORG-A1", "下属三级单位A1：左侧为所属法人A1（所属法人A 100%），不并入代管的所属企业A；右侧 2 户", (x) => x.subject.startsWith("所属法人A1 ·") && x.legend.join() === "所属法人A 100.00%" && x.total === "2", ""],
-      ["ORG-D", "所属单位D：多出资人（海油工程本体 70.00%、外部股东丁 30.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-D")) && sum(x.legend) === 100 && x.arcs.length === 2, ""],
-      ["ORG-F", "所属单位F：多出资人（海油工程本体 51.00%、外部股东戊 49.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-F")) && sum(x.legend) === 100, ""],
+      ["ORG-D", "所属单位D：多出资人（海油工程本体 70.00%、外部股东丁 30.00%），环内显示 70.0%、30.0%", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-D")) && sum(x.legend) === 100 && x.arcs.length === 2 && x.labels.map((l) => l.text).join() === "70.0%,30.0%" && x.labels.every((l) => l.inside && !l.overlap), ""],
+      ["ORG-F", "所属单位F：多出资人（海油工程本体 51.00%、外部股东戊 49.00%），环内显示 51.0%、49.0%", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-F")) && sum(x.legend) === 100 && x.labels.map((l) => l.text).join() === "51.0%,49.0%" && x.labels.every((l) => l.inside && !l.overlap), ""],
       ["ORG-OV", "境外分支机构A2（非法人分支机构）：左侧显示「不适用」，不显示 0%", (x) => x.state === "不适用" && x.legend.length === 0 && x.arcs.length === 0 && !x.leftText.includes("0.00%"), ""],
     ];
     for (const [org, name, ok] of cases) {
       await open(page, `/property-rights/?org=${org}&sub=1&asof=2026-11-13`);
       const x = await upper();
-      check(`出资人构成 · ${name}`, ok(x), `${x.subject}｜${x.state || x.legend.join("、")}｜右侧合计 ${x.total} 户`);
+      check(`出资人构成 · ${name}`, ok(x), `${x.subject}｜${x.state || x.legend.join("、")}｜环内 ${x.labels.map((l) => l.text).join("、") || "无"}｜右侧合计 ${x.total} 户`);
     }
     await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-03-31");
     const old = await upper();
