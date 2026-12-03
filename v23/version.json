@@ -6,5 +6,25 @@
   "basePath": "/cooec-dashboard/v23",
   "dataBatch": "SYN-2026H1-01",
   "builtAt": "2026-11-15T10:24:12.640Z",
-  "builtAtShanghai": "2026-11-15 18:24:12 (UTC+8)"
+  "builtAtShanghai": "2026-11-15 18:24:12 (UTC+8)",
+  "partialUpdates": [
+    {
+      "modules": [
+        "资金管理",
+        "综合总览"
+      ],
+      "routes": [
+        "/cooec-dashboard/v23/funds/",
+        "/cooec-dashboard/v23/overview/"
+      ],
+      "sourceCommit": "bce5e1fe171af10e57d8a191b49800a66f4147c9",
+      "sourceCommitShort": "bce5e1f",
+      "sourceBranch": "cursor/funds-v23-rebuild-7681",
+      "pagesCommit": "bd0093edbe87cc163b5182f23fa7128b949fa099",
+      "pagesCommitShort": "bd0093e",
+      "publishedAt": "2026-12-03T03:12:15Z",
+      "publishedAtShanghai": "2026-12-03 11:12:15 (UTC+8)",
+      "note": "局部更新：仅资金管理、综合总览两页由 bce5e1f 重建；V2.3 其他页面仍为原始基线 409c48e 构建"
+    }
+  ]
 }
