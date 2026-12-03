@@ -37,7 +37,7 @@ import {
   type OcfContext,
 } from "@/lib/funds";
 import { childrenOf, reportScope, scopeOrgIds, subtree, type Scope } from "@/lib/org";
-import { classBoard, filingRows, propertyScope } from "@/lib/property";
+import { classBoard, filingRows, paginate, propertyScope } from "@/lib/property";
 
 const results: { ok: boolean; name: string; detail: string }[] = [];
 const near = (a: number | null | undefined, b: number | null | undefined, eps = 0.005) =>
@@ -658,6 +658,17 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
     order.every((d, i) => i === 0 || order[i - 1] >= d),
     `首条 ${order[0]}，末条 ${order.at(-1)}`,
   );
+  const hs = [48, 72, 96, 48, 120, 48, 72];
+  const st = paginate(hs, 200);
+  const spans = st.map((a, i) => hs.slice(a, st[i + 1] ?? hs.length));
+  check(
+    "产权 · 按行高分页：每页不超出可用高度，条目不重复不遗漏，下一条放不下才换页",
+    spans.flat().length === hs.length &&
+      spans.every((p) => p.reduce((t, h) => t + h, 0) <= 200) &&
+      spans.every((p, i) => i === spans.length - 1 || p.reduce((t, h) => t + h, 0) + spans[i + 1][0] > 200),
+    spans.map((p) => `${p.length} 条（${p.reduce((t, h) => t + h, 0)}px）`).join("、"),
+  );
+  check("产权 · 按行高分页：单条高于可用高度时独占一页；无事项时为 1 页", JSON.stringify(paginate([300, 40, 40], 200)) === "[0,1]" && JSON.stringify(paginate([], 200)) === "[0]");
   const june = classBoard("HQ", "2026-06-30");
   check(
     "产权 · 分类快照取不晚于查询日的最近一期：11-13 用 10-31 快照，06-30 用 06-30 快照，此前无快照时为未取得",

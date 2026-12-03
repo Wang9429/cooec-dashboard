@@ -1,10 +1,12 @@
 /**
- * 页面端到端核对：在本地预览上打开综合总览和资金管理页，
+ * 页面端到端核对：在本地预览上打开综合总览、资金管理和产权管理页，
  * 核对两页数字一致、收付款逐笔明细下钻、截至日不取未来数据。
  * 前提：npm run preview 已在 4180 端口运行。用法：npm run e2e
  */
 import puppeteer, { type Page } from "puppeteer-core";
 import { db } from "@/data";
+import { orgDisplayName } from "@/lib/org";
+import { filingRows as propertyRows } from "@/lib/property";
 
 const BASE = process.env.PREVIEW_URL ?? "http://127.0.0.1:4180/cooec-dashboard/v23";
 const CHROME = process.env.CHROME_PATH ?? "/usr/local/bin/google-chrome";
@@ -302,6 +304,146 @@ async function main() {
       "合并抵消下钻 · 指标名称、统计期间、金额单位、当前组织；表头为所属单位／合并抵消前／合并抵消调整合计／合并抵消后",
       title.includes("经营活动现金流净额") && /2026年1—\d+月累计/.test(head) && head.includes("金额单位：万元") && head.includes("当前组织：海油工程总部") && ths.join("|") === "所属单位|合并抵消前|合并抵消调整合计|合并抵消后",
       `${title}｜${head}｜${ths.join("、")}`,
+    );
+  }
+
+  /* 产权管理：登记事项表四列、布局、分页、企业切换与历史状态 */
+  {
+    const all = (orgId: string, asOf: string) => propertyRows(orgId, asOf);
+    const pageInfo = () =>
+      page.evaluate(() => {
+        const table = document.querySelector('[data-testid="prop-matters"]') as HTMLElement;
+        const box = table.parentElement as HTMLElement;
+        const section = box.parentElement as HTMLElement;
+        const pager = [...section.querySelectorAll("button")].at(-1)!.parentElement as HTMLElement;
+        const tb = table.getBoundingClientRect();
+        const bb = box.getBoundingClientRect();
+        const pb = pager.getBoundingClientRect();
+        const ths = [...table.querySelectorAll("thead th")] as HTMLElement[];
+        const rows = [...table.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => (td as HTMLElement).innerText.trim()));
+        const cells = [...table.querySelectorAll("tbody tr:first-child td")] as HTMLElement[];
+        const desc = [...table.querySelectorAll('[data-testid="prop-matter-text"]')] as HTMLElement[];
+        return {
+          heads: ths.map((t) => t.innerText.trim()),
+          widths: ths.map((t) => Math.round((t.getBoundingClientRect().width / tb.width) * 1000) / 10),
+          align: ths.map((t, i) => `${getComputedStyle(t).textAlign}/${cells[i] ? getComputedStyle(cells[i]).textAlign : ""}`),
+          tableVsBox: Math.round(tb.width - bb.width),
+          spare: Math.round(bb.bottom - tb.bottom),
+          overflow: tb.bottom > bb.bottom + 0.5,
+          pagerVisible: pb.top >= 0 && pb.bottom <= window.innerHeight && pb.right <= window.innerWidth,
+          pageScroll: document.documentElement.scrollHeight - window.innerHeight,
+          rows,
+          clamped: desc.some((d) => d.scrollHeight > d.clientHeight + 1 || getComputedStyle(d).webkitLineClamp !== "none" || getComputedStyle(d).textOverflow === "ellipsis"),
+          tableButtons: table.querySelectorAll("button, a").length,
+          statusClass: [...table.querySelectorAll("tbody td:last-child span")].map((s) => `${s.textContent}:${s.className.match(/bg-\[#[0-9a-f]+\]/)?.[0] ?? ""}`),
+          pager: ([...section.querySelectorAll("span")].find((x) => /共 \d+ 条/.test(x.textContent ?? "")) as HTMLElement | undefined)?.innerText.replace(/\s+/g, " ") ?? "",
+        };
+      });
+    const nextPage = async () => {
+      const btn = (await page.$$("main section:last-of-type button")).at(-1);
+      if (!btn || (await btn.evaluate((b) => (b as HTMLButtonElement).disabled))) return false;
+      await btn.click();
+      await new Promise((r) => setTimeout(r, 250));
+      return true;
+    };
+    const FORBID = ["流程发起日期", "流程结束日期", "操作", "查看", "流程发起时间", "流程结束时间", "申请事项描述"];
+    for (const [w, h] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewport({ width: w, height: h });
+      await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-11-13");
+      const first = await pageInfo();
+      const seen: string[][] = [];
+      const sizes: number[] = [];
+      let ok = true;
+      const issues: string[] = [];
+      let info = first;
+      const src = all("HQ", "2026-11-13");
+      for (let i = 0; i < 20; i++) {
+        seen.push(...info.rows);
+        sizes.push(info.rows.length);
+        if (info.overflow) (ok = false), issues.push(`第${i + 1}页溢出`);
+        if (!info.pagerVisible) (ok = false), issues.push(`第${i + 1}页分页控件不完整`);
+        if (info.clamped) (ok = false), issues.push(`第${i + 1}页事项内容被截断`);
+        if (info.pageScroll > 0) (ok = false), issues.push(`第${i + 1}页出现整页滚动`);
+        const startIdx = seen.length;
+        if (startIdx < src.length) {
+          const nextH = await page.evaluate((idx) => {
+            const m = document.querySelector('table[aria-hidden="true"] tbody') as HTMLElement;
+            return m.children[idx].getBoundingClientRect().height;
+          }, startIdx);
+          if (info.spare >= nextH) (ok = false), issues.push(`第${i + 1}页底部空白 ${info.spare}px 可再放下一条（${Math.round(nextH)}px）`);
+        }
+        if (!(await nextPage())) break;
+        info = await pageInfo();
+      }
+      const expect = src.map((r) => [orgDisplayName(r.filing.orgId), r.filing.type, r.filing.description, r.status]);
+      check(
+        `产权登记事项 · ${w}×${h} · 表头仅 企业名称｜登记类型｜事项内容｜流程状态，列宽约 16%／15%／57%／12%，表格占满卡片宽度`,
+        first.heads.join("|") === "企业名称|登记类型|事项内容|流程状态" &&
+          [16, 15, 57, 12].every((p, i) => Math.abs(first.widths[i] - p) <= 1) &&
+          Math.abs(first.tableVsBox) <= 1,
+        `列宽 ${first.widths.join("／")}%；表格与卡片宽度差 ${first.tableVsBox}px`,
+      );
+      check(
+        `产权登记事项 · ${w}×${h} · 企业名称、登记类型、流程状态居中，事项内容表头与正文左对齐`,
+        first.align.join(",") === "center/center,center/center,left/left,center/center",
+        first.align.join("，"),
+      );
+      check(
+        `产权登记事项 · ${w}×${h} · 逐页 ${sizes.join("+")} 条 = 18 条，内容与顺序同数据台账，原文完整不截断；每页不溢出、分页控件完整、底部空白放不下下一条`,
+        ok && JSON.stringify(seen) === JSON.stringify(expect) && first.pager.startsWith("共 18 条"),
+        issues.join("；") || `${first.pager}；首页底部空白 ${first.spare}px`,
+      );
+    }
+    await page.setViewport({ width: 1440, height: 900 });
+    await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-11-13");
+    const mainText = await page.$eval("main", (m) => (m as HTMLElement).innerText);
+    const st = await pageInfo();
+    await page.click('[data-testid="prop-matters"] tbody tr:first-child td:nth-child(3)');
+    await page.click('[data-testid="prop-matters"] tbody tr:first-child td:nth-child(1)');
+    await new Promise((r) => setTimeout(r, 300));
+    const dialogs = await page.$$eval('[role="dialog"]', (d) => d.length);
+    check(
+      "产权登记事项 · 页面不存在流程发起日期、流程结束日期、操作列及“查看”入口；点击行不弹出详情",
+      FORBID.every((t) => !mainText.includes(t)) && st.tableButtons === 0 && dialogs === 0,
+      `表格内按钮 ${st.tableButtons} 个，点击后弹窗 ${dialogs} 个`,
+    );
+    check(
+      "产权登记事项 · 流程状态标签保留原配色（办理中 #e7f0ff、完成 #e5f6ec、终止 #eef1f4）",
+      st.statusClass.length > 0 &&
+        st.statusClass.every((s) => ({ 办理中: "bg-[#e7f0ff]", 完成: "bg-[#e5f6ec]", 终止: "bg-[#eef1f4]" } as Record<string, string>)[s.split(":")[0]] === s.split(":")[1]),
+      st.statusClass.join("、"),
+    );
+    await nextPage();
+    await nextPage();
+    const before = (await pageInfo()).pager;
+    await page.click('[data-testid="prop-org"]');
+    await page.click('[data-testid="prop-org-ORG-A"]');
+    await new Promise((r) => setTimeout(r, 500));
+    const afterOrg = await pageInfo();
+    const totalA = await text(page, "prop-total-count");
+    check(
+      "产权管理 · 切换企业后事项表回到第1页；所属单位A 合计 4 户、事项 5 条",
+      /第 3\//.test(before) && /^共 5 条 · 第 1\//.test(afterOrg.pager) && totalA === "4",
+      `切换前 ${before}；切换后 ${afterOrg.pager}，合计 ${totalA} 户`,
+    );
+    await open(page, "/property-rights/?org=ORG-A1&sub=1&asof=2026-11-13");
+    const a1 = await page.$eval('[data-testid="prop-class"]', (t) => (t as HTMLElement).innerText.replace(/\s+/g, " "));
+    const a1Rows = (await pageInfo()).rows;
+    check(
+      "产权管理 · 下属三级单位A1：合计 2 户，事项只含本单位（不含上级单位A、兄弟单位A2）",
+      (await text(page, "prop-total-count")) === "2" && a1Rows.every((r) => r[0] === "下属三级单位A1") && a1Rows.length === all("ORG-A1", "2026-11-13").length,
+      `${a1.slice(0, 60)}…；事项 ${a1Rows.length} 条`,
+    );
+    await open(page, "/property-rights/?org=ORG-A1&sub=1&asof=2026-06-30");
+    const hist = (await pageInfo()).rows.find((r) => r[2].startsWith("因非上市股权转让"));
+    check(
+      "产权管理 · 历史查询日 2026-06-30：11-20 才完成的事项显示为办理中，06-05 之后才发起的事项不展示",
+      hist?.[3] === "办理中" && (await pageInfo()).rows.length === all("ORG-A1", "2026-06-30").length && all("ORG-A1", "2026-06-30").every((r) => r.start <= "2026-06-30"),
+      `REG-001 ${hist?.[3]}；事项 ${(await pageInfo()).rows.length} 条`,
     );
   }
 

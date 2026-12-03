@@ -131,3 +131,20 @@ export function filingRows(orgId: string, asOf: string): FilingRow[] {
     })
     .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start || a.filing.id < b.filing.id ? -1 : 1));
 }
+
+/**
+ * 按行高分页：依次放入事项，放不下时另起一页，返回各页首条的序号。
+ * 每页不超出可用高度（单条高于可用高度时独占一页），条目不重复、不遗漏。
+ */
+export function paginate(heights: number[], available: number): number[] {
+  const starts = [0];
+  let used = 0;
+  heights.forEach((h, i) => {
+    if (used > 0 && used + h > available + 0.5) {
+      starts.push(i);
+      used = 0;
+    }
+    used += h;
+  });
+  return starts;
+}

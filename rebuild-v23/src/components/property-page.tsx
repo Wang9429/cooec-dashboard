@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PropertyRelation } from "@/data/types";
 import { fmt } from "@/lib/format";
 import { orgDisplayName } from "@/lib/org";
-import { classBoard, filingRows, type ClassBoard, type FilingRow } from "@/lib/property";
+import { classBoard, filingRows, paginate, type ClassBoard, type FilingRow } from "@/lib/property";
 import { useScope } from "@/lib/scope";
-import { Dialog, DialogTitle } from "./overlays";
 
 const COLORS: Record<PropertyRelation, string> = {
   全资企业: "#2F6FE4",
@@ -155,56 +154,31 @@ function ClassTable({ board }: { board: ClassBoard }) {
   );
 }
 
-function FilingTr({ row, onOpen }: { row: FilingRow; onOpen: () => void }) {
+const MATTER_HEAD = (
+  <thead>
+    <tr className="bg-[#5e6d82] text-white">
+      <th className="w-[16%] px-2 py-2.5 text-center font-medium">企业名称</th>
+      <th className="w-[15%] px-2 py-2.5 text-center font-medium">登记类型</th>
+      <th className="w-[57%] px-3 py-2.5 text-left font-medium">事项内容</th>
+      <th className="w-[12%] px-2 py-2.5 text-center font-medium">流程状态</th>
+    </tr>
+  </thead>
+);
+const MATTER_TABLE = "w-full table-fixed border-separate border-spacing-0 text-[14px] text-[#17325c]";
+
+/** 事项内容按申请原文完整展示，长文本在单元格内换行。 */
+function FilingTr({ row }: { row: FilingRow }) {
   return (
     <tr className="border-b border-[#eef2f7] align-top odd:bg-[#f8fbfe]">
       <td className="px-2 py-3 text-center">{orgDisplayName(row.filing.orgId)}</td>
       <td className="px-2 py-3 text-center">{row.filing.type}</td>
-      <td className="px-3 py-3 text-left leading-6">
-        <p className="line-clamp-3" title={row.filing.description}>
-          {row.filing.description}
-        </p>
+      <td className="px-3 py-3 text-left leading-6 break-words whitespace-pre-wrap" data-testid="prop-matter-text">
+        {row.filing.description}
       </td>
       <td className="px-2 py-3 text-center">
         <span className={`inline-flex rounded px-2 py-0.5 text-[13px] ${STATUS_STYLE[row.status] ?? ""}`}>{row.status}</span>
       </td>
-      <td className="num px-2 py-3 text-center">{row.start}</td>
-      <td className="num px-2 py-3 text-center">{row.end ?? "—"}</td>
-      <td className="px-2 py-3 text-center">
-        <button type="button" className="text-[#2F6FE4]" onClick={onOpen}>
-          查看
-        </button>
-      </td>
     </tr>
-  );
-}
-
-function FilingDetail({ row }: { row: FilingRow }) {
-  const items: [string, string][] = [
-    ["企业名称", orgDisplayName(row.filing.orgId)],
-    ["登记类型", row.filing.type],
-    ["流程状态", row.status],
-    ["流程发起时间", row.startAt],
-    ["流程结束时间", row.endAt ?? "—"],
-  ];
-  return (
-    <div className="min-h-0 overflow-y-auto bg-white pr-6">
-      <DialogTitle>产权登记事项</DialogTitle>
-      <dl className="mt-3 space-y-2 text-[14px] text-[#17325c]">
-        {items.map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
-            <dt className="text-[#5c6f88]">{k}</dt>
-            <dd className="num">{v}</dd>
-          </div>
-        ))}
-        <div>
-          <dt className="text-[#5c6f88]">申请事项描述</dt>
-          <dd data-testid="prop-case-text" className="mt-1 whitespace-pre-wrap leading-7">
-            {row.filing.description}
-          </dd>
-        </div>
-      </dl>
-    </div>
   );
 }
 
@@ -216,41 +190,34 @@ export function PropertyPage() {
   const [pageState, setPageState] = useState({ epoch: "", page: 0 });
   const wanted = pageState.epoch === epoch ? pageState.page : 0;
   const boxRef = useRef<HTMLDivElement>(null);
-  const overflowAt = useRef(0);
-  const [size, setSize] = useState(4);
-  const [tick, setTick] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const measureRef = useRef<HTMLTableElement>(null);
+  const [starts, setStarts] = useState<number[]>([0]);
+  const pages = starts.length;
   const page = Math.min(wanted, pages - 1);
 
-  useEffect(() => {
-    const h = () => setTick((t) => t + 1);
-    window.addEventListener("resize", h);
-    return () => window.removeEventListener("resize", h);
-  }, []);
-  useLayoutEffect(() => {
-    overflowAt.current = 0;
-  }, [epoch, tick]);
-  // 每页条数随卡片可用高度调整：溢出则减一条；剩余高度够一行且不会回到曾溢出的条数则加一条。
+  // 每条事项的行高随原文长度不同：在隐藏的同宽表格中量出全部行高，按卡片可用高度依次排入各页。
+  // 卡片尺寸或行高变化（窗口缩放、字体加载）时重排。
   useLayoutEffect(() => {
     const box = boxRef.current;
-    const table = box?.querySelector("table");
-    if (!box || !table) return;
-    if (table.getBoundingClientRect().height > box.clientHeight + 1 && size > 2) {
-      overflowAt.current = size;
-      setSize(size - 1);
+    const m = measureRef.current;
+    if (!box || !m) {
+      setStarts([0]);
       return;
     }
-    const tr = table.querySelector("tbody tr");
-    const head = table.querySelector("thead");
-    if (!tr || !head) return;
-    const rowH = tr.getBoundingClientRect().height;
-    const spare = box.clientHeight - head.getBoundingClientRect().height - rowH * size;
-    if ((!overflowAt.current || !(size + 1 >= overflowAt.current)) && spare >= rowH && size < rows.length) setSize(size + 1);
-  }, [size, epoch, page, rows.length, tick]);
+    const calc = () => {
+      const head = m.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const heights = [...m.querySelectorAll("tbody tr")].map((tr) => tr.getBoundingClientRect().height);
+      const next = paginate(heights, box.clientHeight - head);
+      setStarts((prev) => (prev.join() === next.join() ? prev : next));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(box);
+    ro.observe(m);
+    return () => ro.disconnect();
+  }, [epoch, rows.length]);
 
-  const shown = rows.slice(page * size, page * size + size);
-  const open = rows.find((r) => r.filing.id === openId) ?? null;
+  const shown = rows.slice(starts[page] ?? 0, starts[page + 1] ?? rows.length);
   const goPage = (p: number) => setPageState({ epoch, page: p });
 
   return (
@@ -280,33 +247,30 @@ export function PropertyPage() {
           <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
           产权登记事项
         </h2>
-        <div ref={boxRef} className="min-h-0 flex-1">
+        <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
           {rows.length === 0 ? (
             <div data-testid="prop-matters-empty" className="flex h-full items-center justify-center text-sm text-[#5b6b85]">
               截至该日没有已发起的产权登记事项
             </div>
           ) : (
-            <table
-              data-testid="prop-matters"
-              className="w-full table-fixed border-separate border-spacing-0 text-[14px] text-[#17325c]"
-            >
-              <thead>
-                <tr className="bg-[#5e6d82] text-white">
-                  <th className="w-[12%] px-2 py-2.5 text-center font-medium">企业名称</th>
-                  <th className="w-[12%] px-2 py-2.5 text-center font-medium">登记类型</th>
-                  <th className="w-[39%] px-3 py-2.5 text-left font-medium">事项内容</th>
-                  <th className="w-[9%] px-2 py-2.5 text-center font-medium">流程状态</th>
-                  <th className="w-[10%] px-2 py-2.5 text-center font-medium">流程发起日期</th>
-                  <th className="w-[10%] px-2 py-2.5 text-center font-medium">流程结束日期</th>
-                  <th className="w-[8%] px-2 py-2.5 text-center font-medium">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <FilingTr key={r.filing.id} row={r} onOpen={() => setOpenId(r.filing.id)} />
-                ))}
-              </tbody>
-            </table>
+            <>
+              <table data-testid="prop-matters" className={MATTER_TABLE}>
+                {MATTER_HEAD}
+                <tbody>
+                  {shown.map((r) => (
+                    <FilingTr key={r.filing.id} row={r} />
+                  ))}
+                </tbody>
+              </table>
+              <table ref={measureRef} aria-hidden className={`${MATTER_TABLE} pointer-events-none invisible absolute inset-x-0 top-0`}>
+                {MATTER_HEAD}
+                <tbody>
+                  {rows.map((r) => (
+                    <FilingTr key={r.filing.id} row={r} />
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </div>
         {rows.length > 0 && (
@@ -346,14 +310,6 @@ export function PropertyPage() {
         )}
       </section>
       <div className="shrink-0 text-xs text-[#8b97ab]">只读展示 · 金额单位：万元（另注明者除外）</div>
-      <Dialog
-        open={!!open}
-        onOpenChange={(o) => !o && setOpenId(null)}
-        className="flex max-h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-white sm:max-w-[680px]"
-        data-testid="prop-case-detail"
-      >
-        {open && <FilingDetail row={open} />}
-      </Dialog>
     </div>
   );
 }
