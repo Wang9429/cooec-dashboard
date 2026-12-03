@@ -93,6 +93,56 @@ export function classBoard(orgId: string, asOf: string): ClassBoard {
   };
 }
 
+/** 管理组织自身对应的法人主体（对应关系为“主体”）；代管的其他法人、分支机构所属的法人不算。 */
+export const ownEntityId = (orgId: string) => db.orgEntity.find((m) => m.orgId === orgId && m.relation === "主体")?.entityId ?? null;
+
+export interface InvestorRow {
+  investorId: string | null;
+  name: string;
+  /** 登记的出资比例（%） */
+  percent: number;
+  amountWan: number | null;
+  src: string;
+  syn: string | null;
+}
+
+export type InvestorMix =
+  /** 非法人分支机构等不存在独立出资关系的主体 */
+  | { kind: "na"; entityId: null }
+  /** 应有出资关系，但查询日之前没有已登记的出资人快照 */
+  | { kind: "missing"; entityId: string; entityName: string }
+  | {
+      kind: "ok";
+      entityId: string;
+      entityName: string;
+      /** 实际使用的出资人快照日（不晚于查询日的最近一期） */
+      asOf: string;
+      rows: InvestorRow[];
+      /** 已登记出资比例合计；不足 100% 时不归一化，差额按未取得展示 */
+      covered: number;
+      complete: boolean;
+    };
+
+/**
+ * 所选企业自身法人主体的直接出资人构成：取不晚于查询日的最近一期出资快照，按出资比例从高到低排列。
+ * 只取直接出资人，不穿透上层股东；不合并下级企业的出资人。
+ */
+export function investorMix(orgId: string, asOf: string, holdings = db.holdings): InvestorMix {
+  const entityId = ownEntityId(orgId);
+  if (!entityId) return { kind: "na", entityId: null };
+  const e = db.entities.find((x) => x.id === entityId);
+  const entityName = e?.name ?? entityId;
+  const pool = holdings.filter((h) => h.investeeId === entityId && h.asOf <= asOf);
+  const snap = [...new Set(pool.map((h) => h.asOf))].sort().at(-1);
+  if (!snap || (e && e.validFrom > asOf)) return { kind: "missing", entityId, entityName };
+  const rows = pool
+    .filter((h) => h.asOf === snap)
+    .map((h) => ({ investorId: h.investorId, name: h.investorName, percent: h.percent, amountWan: h.amountWan ?? null, src: h.src, syn: h.syn ?? null }))
+    .sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name, "zh"));
+  const covered = rows.reduce((t, r) => t + r.percent, 0);
+  return { kind: "ok", entityId, entityName, asOf: snap, rows, covered, complete: Math.abs(covered - 100) <= 0.01 };
+}
+
 export interface FilingRow {
   filing: PropertyFiling;
   /** 查询日的流程状态：查询日及之前最后一个流程事件的状态 */

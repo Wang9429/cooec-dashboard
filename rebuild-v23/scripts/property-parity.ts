@@ -4,7 +4,8 @@
  * 用法：npx tsx scripts/property-parity.ts [--mode=replica|modified] [--out=文件]
  *   replica（默认）：复刻阶段，筛选栏、分类、事项表（含全部列与详情弹窗）、每页条数、整屏像素均须一致。
  *   modified：调整阶段，事项表只核对 企业名称｜登记类型｜事项内容｜流程状态 四列与条数、顺序；
- *             筛选栏、分类区文字与像素仍须一致。
+ *             筛选栏须一致；上半屏左侧已改为出资人构成，只核对右侧企业类型统计表（表头“占比”现为“户数占比”）
+ *             的文字与数据截至日期。
  */
 import fs from "node:fs";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
@@ -32,6 +33,7 @@ const SIZES = [
 interface Snap {
   filter: string;
   upper: string;
+  classTable: string;
   upperPng: Buffer;
   screenPng: Buffer;
   heads: string[];
@@ -77,6 +79,9 @@ async function snap(browser: Browser, base: string, org: string, asof: string, w
   const upperEl = (await page.$('[data-testid="prop-upper"]'))!;
   const upper = norm(await upperEl.evaluate((n) => (n as HTMLElement).innerText));
   const upperPng = Buffer.from(await upperEl.screenshot());
+  const classTable = norm(
+    `${await page.$eval('[data-testid="prop-class"]', (n) => (n as HTMLElement).innerText)} | ${await page.$eval('[data-testid="prop-class-asof"]', (n) => (n as HTMLElement).innerText).catch(() => "")}`,
+  );
   const screenPng = Buffer.from(await page.screenshot());
   const heads = await page.$$eval('[data-testid="prop-matters"] thead th', (t) => t.map((x) => (x as HTMLElement).innerText.trim()));
   const first = await cells(page);
@@ -98,7 +103,7 @@ async function snap(browser: Browser, base: string, org: string, asof: string, w
   const rows = [...first];
   for (let i = 0; i < 20 && (await clickText(page, "下一页")); i++) rows.push(...(await cells(page)));
   await page.close();
-  return { filter, upper, upperPng, screenPng, heads, pageSize: first.length, pager, rows, empty, dialogs: texts, footer };
+  return { filter, upper, classTable, upperPng, screenPng, heads, pageSize: first.length, pager, rows, empty, dialogs: texts, footer };
 }
 
 async function pixelDiff(a: Buffer, b: Buffer) {
@@ -185,16 +190,17 @@ async function main() {
         } else {
           const ka = a.rows.map(keyOf);
           const kb = b.rows.map((r) => r.join("｜"));
-          const ok = sameTop && JSON.stringify(ka) === JSON.stringify(kb) && a.empty === b.empty && (a.pager.match(/共 \d+ 条/)?.[0] ?? "") === (b.pager.match(/共 \d+ 条/)?.[0] ?? "");
+          const classA = a.classTable.replace(/^序号 与国家出资企业关系 户数 占比 /, "序号 与国家出资企业关系 户数 户数占比 ");
+          const sameClass = classA === b.classTable;
+          const ok = a.filter === b.filter && a.footer === b.footer && sameClass && JSON.stringify(ka) === JSON.stringify(kb) && a.empty === b.empty && (a.pager.match(/共 \d+ 条/)?.[0] ?? "") === (b.pager.match(/共 \d+ 条/)?.[0] ?? "");
           rec(
             ok,
-            `${tag}：筛选栏、分类区文字与像素一致；事项 ${b.rows.length} 条（原 ${a.rows.length} 条），四列内容与顺序${JSON.stringify(ka) === JSON.stringify(kb) ? "一致" : "不一致"}；每页 ${b.pageSize} 条（原 ${a.pageSize} 条）`,
+            `${tag}：筛选栏一致，企业类型统计表数据一致；事项 ${b.rows.length} 条（原 ${a.rows.length} 条），四列内容与顺序${JSON.stringify(ka) === JSON.stringify(kb) ? "一致" : "不一致"}；每页 ${b.pageSize} 条（原 ${a.pageSize} 条）`,
             ok
               ? ""
               : [
                   a.filter !== b.filter && `筛选栏 原「${a.filter}」新「${b.filter}」`,
-                  a.upper !== b.upper && `分类区 原「${a.upper}」新「${b.upper}」`,
-                  upperPx !== 0 && `分类区像素差 ${upperPx}`,
+                  !sameClass && `企业类型统计 原「${classA}」新「${b.classTable}」`,
                   a.footer !== b.footer && `页脚 原「${a.footer}」新「${b.footer}」`,
                   JSON.stringify(ka) !== JSON.stringify(kb) && `事项四列 原 ${ka.length} 行 新 ${kb.length} 行`,
                 ]

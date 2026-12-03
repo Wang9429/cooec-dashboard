@@ -6,7 +6,8 @@
 import puppeteer, { type Page } from "puppeteer-core";
 import { db } from "@/data";
 import { orgDisplayName } from "@/lib/org";
-import { filingRows as propertyRows } from "@/lib/property";
+import { fmt } from "@/lib/format";
+import { filingRows as propertyRows, investorMix } from "@/lib/property";
 
 const BASE = process.env.PREVIEW_URL ?? "http://127.0.0.1:4180/cooec-dashboard/v23";
 const CHROME = process.env.CHROME_PATH ?? "/usr/local/bin/google-chrome";
@@ -307,6 +308,115 @@ async function main() {
     );
   }
 
+  /* 产权管理上半屏：出资人构成（左）与企业类型统计（右） */
+  {
+    const upper = () =>
+      page.evaluate(() => {
+        const up = (document.querySelector('[data-testid="prop-upper"]') as HTMLElement | null)!.getBoundingClientRect();
+        const left = (document.querySelector('[data-testid="prop-investors"]') as HTMLElement | null)!;
+        const right = (document.querySelector('[data-testid="prop-class-card"]') as HTMLElement | null)!;
+        const lb = left.getBoundingClientRect();
+        const rb = right.getBoundingClientRect();
+        const svg = left.querySelector("svg")!.getBoundingClientRect();
+        const legend = [...left.querySelectorAll('[data-testid="prop-investor-legend"] li')] as HTMLElement[];
+        const overlap = legend.some((li) => {
+          const b = li.getBoundingClientRect();
+          return b.left < svg.right - 0.5 || b.right > lb.right + 0.5 || b.bottom > lb.bottom + 0.5;
+        });
+        const clipped = legend.some((li) => [...li.querySelectorAll("span")].some((s) => s.scrollWidth > s.clientWidth + 1));
+        return {
+          titles: [left, right].map((c) => (c.querySelector("h2") as HTMLElement).innerText.trim()),
+          leftShare: Math.round((lb.width / up.width) * 1000) / 10,
+          sameHeight: Math.abs(lb.height - rb.height) < 1 && Math.abs(lb.top - rb.top) < 1,
+          subject: (document.querySelector('[data-testid="prop-investor-subject"]') as HTMLElement | null)?.innerText.trim() ?? "",
+          center: (document.querySelector('[data-testid="prop-investor-center"]') as HTMLElement | null)?.textContent ?? "",
+          state: (document.querySelector('[data-testid="prop-investor-state"]') as HTMLElement | null)?.textContent ?? "",
+          legend: legend.map((li) => li.innerText.replace(/\s+/g, " ").trim()),
+          arcs: [...left.querySelectorAll("path[data-investor]")].map((p) => `${p.getAttribute("data-investor")}:${p.getAttribute("data-full")}:${(p as SVGPathElement).getAttribute("fill")}`),
+          svgText: [...left.querySelectorAll("svg text")].map((t) => t.textContent),
+          leftText: left.innerText,
+          overlap,
+          clipped,
+          heads: [...right.querySelectorAll("thead th")].map((t) => (t as HTMLElement).innerText.replace(/\s+/g, "")),
+          classText: ((document.querySelector('[data-testid="prop-class"]') as HTMLElement | null) as HTMLElement).innerText.replace(/\s+/g, " "),
+          total: (document.querySelector('[data-testid="prop-total-count"]') as HTMLElement | null)?.innerText ?? "",
+        };
+      });
+    const RELS = ["全资企业", "参股", "实际控制企业", "绝对控股企业", "非法人分支机构", "未注册管理机构"];
+    const legendOf = (orgId: string, asOf = "2026-11-13") => {
+      const m = investorMix(orgId, asOf);
+      return m.kind === "ok" ? m.rows.map((r) => `${r.name} ${fmt(r.percent, 2)}%`) : [];
+    };
+    const sum = (l: string[]) => Math.round(l.reduce((t, x) => t + Number(x.match(/([\d.]+)%$/)![1]), 0) * 100) / 100;
+    for (const [w, h] of [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ]) {
+      await page.setViewport({ width: w, height: h });
+      await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-11-13");
+      const u = await upper();
+      check(
+        `出资人构成 · ${w}×${h} · 上半屏左右两个独立卡片，左约 40%：左「出资人构成」、右「企业类型——与国家出资企业关系」，两卡等高`,
+        u.titles.join("|") === "出资人构成|企业类型——与国家出资企业关系" && Math.abs(u.leftShare - 40) <= 1.5 && u.sameHeight,
+        `左卡占 ${u.leftShare}%`,
+      );
+      check(
+        `出资人构成 · ${w}×${h} · 海油工程总部：海油工程本体的直接出资人按比例降序、两位小数，合计 100.00%；图例完整不截断、不与环图重叠`,
+        JSON.stringify(u.legend) === JSON.stringify(legendOf("HQ")) && sum(u.legend) === 100 && u.subject === "海油工程本体 · 数据截至 2026-06-30" && !u.overlap && !u.clipped,
+        `${u.legend.join("、")}；合计 ${sum(u.legend)}%`,
+      );
+    }
+    const u = await upper();
+    check(
+      "出资人构成 · 环图中心为「出资构成」，环内无百分比文字；左侧不再显示全资企业等关系图例",
+      u.center === "出资构成" && u.svgText.length === 1 && RELS.every((r) => !u.leftText.includes(r)),
+      `环图文字 ${u.svgText.join("、")}`,
+    );
+    check(
+      "出资人构成 · 扇区使用蓝色系配色，最大出资人为主色 #2F6FE4",
+      u.arcs.length === 4 && u.arcs[0].endsWith(":#2F6FE4"),
+      u.arcs.join("、"),
+    );
+    check(
+      "企业类型统计 · 表头「占比」改为「户数占比」，其余字段及 2026-11-13 数据不变（6/2/1/2/7/0，合计 18 户）",
+      u.heads.join("|") === "序号|与国家出资企业关系|户数|户数占比|央企实际出资金额（万元）" &&
+        u.total === "18" &&
+        /全资企业 6 33\.33%.*参股 2 11\.11%.*实际控制企业 1 5\.56%.*绝对控股企业 2 11\.11%.*非法人分支机构 7 38\.89%.*未注册管理机构 0 0\.00%/.test(u.classText),
+      u.classText.slice(0, 160),
+    );
+    const cases: [string, string, (x: Awaited<ReturnType<typeof upper>>) => boolean, string][] = [
+      ["ORG-A", "所属单位A：左侧为所属法人A（海油工程本体 100%，整环单色），右侧 4 户", (x) => x.subject.startsWith("所属法人A ·") && x.arcs.length === 1 && x.arcs[0].includes(":1:") && x.total === "4", ""],
+      ["ORG-A1", "下属三级单位A1：左侧为所属法人A1（所属法人A 100%），不并入代管的投资公司A；右侧 2 户", (x) => x.subject.startsWith("所属法人A1 ·") && x.legend.join() === "所属法人A 100.00%" && x.total === "2", ""],
+      ["ORG-D", "所属单位D：多出资人（海油工程本体 70.00%、外部股东丁 30.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-D")) && sum(x.legend) === 100 && x.arcs.length === 2, ""],
+      ["ORG-F", "所属单位F：多出资人（海油工程本体 51.00%、外部股东戊 49.00%）", (x) => JSON.stringify(x.legend) === JSON.stringify(legendOf("ORG-F")) && sum(x.legend) === 100, ""],
+      ["ORG-OV", "境外分支机构A2（非法人分支机构）：左侧显示「不适用」，不显示 0%", (x) => x.state === "不适用" && x.legend.length === 0 && x.arcs.length === 0 && !x.leftText.includes("0.00%"), ""],
+    ];
+    for (const [org, name, ok] of cases) {
+      await open(page, `/property-rights/?org=${org}&sub=1&asof=2026-11-13`);
+      const x = await upper();
+      check(`出资人构成 · ${name}`, ok(x), `${x.subject}｜${x.state || x.legend.join("、")}｜右侧合计 ${x.total} 户`);
+    }
+    await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-03-31");
+    const old = await upper();
+    await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-07-15");
+    const jul = await upper();
+    check(
+      "出资人构成 · 历史查询日：2026-03-31 无不晚于查询日的出资快照，显示「暂无出资人信息」；2026-07-15 取 06-30 快照",
+      old.state === "暂无出资人信息" && old.arcs.length === 0 && !old.leftText.includes("0.00%") && jul.subject.endsWith("数据截至 2026-06-30") && JSON.stringify(jul.legend) === JSON.stringify(legendOf("HQ", "2026-07-15")),
+      `03-31 ${old.state}；07-15 ${jul.subject}`,
+    );
+    await page.click('[data-testid="prop-org"]');
+    await page.click('[data-testid="prop-org-ORG-A1"]');
+    await new Promise((r) => setTimeout(r, 500));
+    const sw = await upper();
+    check(
+      "出资人构成 · 通过企业名称筛选切换（总部 → A1）后左侧环图随之切换，右侧统计同步为 A1 范围",
+      sw.subject.startsWith("所属法人A1 ·") && sw.total === "2",
+      `${sw.subject}｜右侧 ${sw.total} 户`,
+    );
+  }
+
   /* 产权管理：登记事项表四列、布局、分页、企业切换与历史状态 */
   {
     const all = (orgId: string, asOf: string) => propertyRows(orgId, asOf);
@@ -340,7 +450,7 @@ async function main() {
         };
       });
     const nextPage = async () => {
-      const btn = (await page.$$("main section:last-of-type button")).at(-1);
+      const btn = (await page.$$('section:has(> div > [data-testid="prop-matters"]) button')).at(-1);
       if (!btn || (await btn.evaluate((b) => (b as HTMLButtonElement).disabled))) return false;
       await btn.click();
       await new Promise((r) => setTimeout(r, 250));

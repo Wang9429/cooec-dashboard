@@ -1,20 +1,14 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { PropertyRelation } from "@/data/types";
 import { fmt } from "@/lib/format";
 import { orgDisplayName } from "@/lib/org";
-import { classBoard, filingRows, paginate, type ClassBoard, type FilingRow } from "@/lib/property";
+import { classBoard, filingRows, investorMix, paginate, type ClassBoard, type FilingRow, type InvestorMix } from "@/lib/property";
 import { useScope } from "@/lib/scope";
 
-const COLORS: Record<PropertyRelation, string> = {
-  全资企业: "#2F6FE4",
-  参股: "#E6B325",
-  实际控制企业: "#E08A3C",
-  绝对控股企业: "#7A4EA3",
-  非法人分支机构: "#C43B8C",
-  未注册管理机构: "#1AA6A0",
-};
+/** 出资人扇区配色：按出资比例从高到低依次取色，以页面主色蓝为首。 */
+const INVESTOR_COLORS = ["#2F6FE4", "#62A0F5", "#1AA6A0", "#A8C4EE", "#E6B325", "#7A4EA3", "#5e6d82"];
+const UNCOVERED = "#dfe6ef";
 
 const STATUS_STYLE: Record<string, string> = {
   完成: "bg-[#e5f6ec] text-[#1c8a4a]",
@@ -41,70 +35,68 @@ function arcPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1:
   return `M ${x1} ${y1} A ${r1} ${r1} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r0} ${r0} 0 ${large} 0 ${x4} ${y4} Z`;
 }
 
-function ClassDonut({ board }: { board: ClassBoard }) {
+function InvestorDonut({ mix }: { mix: InvestorMix }) {
+  const parts =
+    mix.kind === "ok"
+      ? [
+          ...mix.rows.map((r, i) => ({ key: r.name, label: r.name, percent: r.percent, color: INVESTOR_COLORS[i % INVESTOR_COLORS.length] })),
+          ...(mix.complete ? [] : [{ key: "__uncovered", label: "未取得出资人信息", percent: Math.max(0, 100 - mix.covered), color: UNCOVERED }]),
+        ]
+      : [];
   let a = -Math.PI / 2;
-  const arcs = board.rows
-    .filter((r) => r.count > 0)
-    .map((r) => {
-      const sweep = board.total > 0 ? (r.count / board.total) * Math.PI * 2 : 0;
-      const out = { ...r, a0: a, a1: a + sweep, sweep };
+  const arcs = parts
+    .filter((p) => p.percent > 0)
+    .map((p) => {
+      const sweep = (Math.min(p.percent, 100) / 100) * Math.PI * 2;
+      const out = { ...p, a0: a, a1: a + sweep, sweep };
       a += sweep;
       return out;
     });
+  const state = mix.kind === "na" ? "不适用" : mix.kind === "missing" ? "暂无出资人信息" : null;
   return (
-    <div data-testid="prop-donut" className="flex min-w-0 items-center gap-4">
+    <div data-testid="prop-investor-donut" className="flex min-h-0 min-w-0 flex-1 items-center gap-4">
       <svg
         viewBox="-18 -18 256 256"
         className="h-[188px] w-[188px] shrink-0 overflow-visible min-[1440px]:h-[214px] min-[1440px]:w-[214px]"
       >
-        {board.covered && board.total !== 0 ? (
-          arcs.map((s) => {
-            const full = s.sweep >= 2 * Math.PI - 0.001;
-            const mid = full ? -Math.PI / 2 : (s.a0 + s.a1) / 2;
-            const lr = 70 * Number(!full);
-            return (
-              <g key={s.relation}>
-                <path
-                  d={arcPath(110, 110, 52, 92, s.a0, s.a1)}
-                  fill={COLORS[s.relation]}
-                  data-full={full ? "1" : "0"}
-                  data-relation={s.relation}
-                >
-                  <title>{`${s.relation} ${s.count}户 ${pct(s.share)}`}</title>
-                </path>
-                {s.share != null && s.share >= 8 && (
-                  <text
-                    x={r2(110 + lr * Math.cos(mid))}
-                    y={r2(114 + lr * Math.sin(mid))}
-                    textAnchor="middle"
-                    fill="#fff"
-                    fontSize="16"
-                    fontWeight="600"
-                  >
-                    {fmt(s.share, 1)}%
-                  </text>
-                )}
-              </g>
-            );
-          })
-        ) : (
+        {state ? (
           <>
             <circle cx="110" cy="110" r="78" fill="none" stroke="#e6edf6" strokeWidth="28" />
-            <text x="110" y="114" textAnchor="middle" className="fill-[#5b6b85] text-[13px]">
-              {board.covered ? "零户" : "未取得"}
+            <text x="110" y="114" textAnchor="middle" className="fill-[#5b6b85] text-[13px]" data-testid="prop-investor-state">
+              {state}
+            </text>
+          </>
+        ) : (
+          <>
+            {arcs.map((s) => {
+              const full = s.sweep >= 2 * Math.PI - 0.001;
+              return (
+                <g key={s.key}>
+                  <path d={arcPath(110, 110, 52, 92, s.a0, s.a1)} fill={s.color} data-full={full ? "1" : "0"} data-investor={s.label}>
+                    <title>{`${s.label} ${pct(s.percent)}`}</title>
+                  </path>
+                </g>
+              );
+            })}
+            <text x="110" y="116" textAnchor="middle" className="fill-[#3e4f6d] text-[15px] font-medium" data-testid="prop-investor-center">
+              出资构成
             </text>
           </>
         )}
       </svg>
-      <ul className="min-w-0 space-y-1 text-[13px] text-[#3e4f6d]">
-        {board.rows.map((r) => (
-          <li key={r.relation} className="flex items-center gap-2">
-            <span className="size-2.5 shrink-0 rounded-full" style={{ background: COLORS[r.relation] }} />
-            <span className="truncate">{r.relation}</span>
-            <span className="num ml-auto pl-2 text-[#17325c]">{board.covered ? `${r.count}户` : "—"}</span>
-          </li>
-        ))}
-      </ul>
+      {parts.length > 0 && (
+        <ul data-testid="prop-investor-legend" className="min-w-0 flex-1 space-y-1.5 text-[13px] text-[#3e4f6d]">
+          {parts.map((p) => (
+            <li key={p.key} className="flex items-center gap-2">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
+              <span className="truncate" title={p.label}>
+                {p.label}
+              </span>
+              <span className="num ml-auto pl-2 text-[#17325c]">{pct(p.percent)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -117,7 +109,7 @@ function ClassTable({ board }: { board: ClassBoard }) {
           <th className="w-12 px-2 py-1 text-center font-medium">序号</th>
           <th className="px-2 py-1 text-center font-medium">与国家出资企业关系</th>
           <th className="w-14 px-2 py-1 text-center font-medium">户数</th>
-          <th className="w-[4.5rem] px-2 py-1 text-center font-medium">占比</th>
+          <th className="w-[5rem] px-2 py-1 text-center font-medium">户数占比</th>
           <th className="w-[8.6rem] px-2 py-1 text-center font-medium leading-tight">
             央企实际出资金额
             <br />
@@ -154,6 +146,9 @@ function ClassTable({ board }: { board: ClassBoard }) {
   );
 }
 
+const UPPER_CARD =
+  "flex min-h-0 min-w-0 flex-col rounded-md border border-[#e4ebf5] bg-white px-4 py-2.5 shadow-[0_8px_22px_rgba(30,74,143,0.05)]";
+
 const MATTER_HEAD = (
   <thead>
     <tr className="bg-[#5e6d82] text-white">
@@ -185,6 +180,7 @@ function FilingTr({ row }: { row: FilingRow }) {
 export function PropertyPage() {
   const { scope } = useScope();
   const board = classBoard(scope.orgId, scope.asOf);
+  const mix = investorMix(scope.orgId, scope.asOf);
   const rows = filingRows(scope.orgId, scope.asOf);
   const epoch = `${scope.orgId}|${scope.asOf}`;
   const [pageState, setPageState] = useState({ epoch: "", page: 0 });
@@ -222,26 +218,42 @@ export function PropertyPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <section
+      <div
         data-testid="prop-upper"
-        className="flex h-[278px] shrink-0 flex-col rounded-md border border-[#e4ebf5] bg-white px-4 py-2.5 shadow-[0_8px_22px_rgba(30,74,143,0.05)] min-[1440px]:h-[290px] min-[1800px]:h-[320px]"
+        className="grid h-[278px] shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 min-[1440px]:h-[290px] min-[1800px]:h-[320px]"
       >
-        <div className="mb-1.5 flex items-center gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#17325c]">
-            <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
-            企业类型—与国家出资企业关系
-          </h2>
-          {board.covered && board.asOf ? (
-            <span data-testid="prop-class-asof" className="ml-auto text-[13px] font-normal text-[#5c6f88]">
-              数据截至 {board.asOf}
-            </span>
-          ) : null}
-        </div>
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,0.9fr)_minmax(0,1.25fr)] gap-3">
-          <ClassDonut board={board} />
-          <ClassTable board={board} />
-        </div>
-      </section>
+        <section data-testid="prop-investors" className={UPPER_CARD}>
+          <div className="mb-1.5 flex items-center gap-2">
+            <h2 className="flex shrink-0 items-center gap-2 text-[15px] font-semibold text-[#17325c]">
+              <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
+              出资人构成
+            </h2>
+            {mix.kind !== "na" ? (
+              <span data-testid="prop-investor-subject" className="ml-auto truncate text-[13px] font-normal text-[#5c6f88]">
+                {mix.entityName}
+                {mix.kind === "ok" ? ` · 数据截至 ${mix.asOf}` : ""}
+              </span>
+            ) : null}
+          </div>
+          <InvestorDonut mix={mix} />
+        </section>
+        <section data-testid="prop-class-card" className={UPPER_CARD}>
+          <div className="mb-1.5 flex items-center gap-2">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#17325c]">
+              <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
+              企业类型——与国家出资企业关系
+            </h2>
+            {board.covered && board.asOf ? (
+              <span data-testid="prop-class-asof" className="ml-auto text-[13px] font-normal text-[#5c6f88]">
+                数据截至 {board.asOf}
+              </span>
+            ) : null}
+          </div>
+          <div className="min-h-0 flex-1">
+            <ClassTable board={board} />
+          </div>
+        </section>
+      </div>
       <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#e4ebf5] bg-white px-4 py-3 shadow-[0_8px_22px_rgba(30,74,143,0.05)]">
         <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-[#17325c]">
           <span className="h-4 w-1 rounded bg-[#2F6FE4]" />

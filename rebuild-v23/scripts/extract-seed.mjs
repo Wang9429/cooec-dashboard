@@ -18,7 +18,7 @@ const KEYS = [
   "intlAwardTargets", "pmProjects", "pmContracts", "pmInvoices", "pmReceipts",
 ];
 /** 产权管理页另行导出，不改动 v23-seed.json。 */
-const PROPERTY_KEYS = ["propertyClass", "propertyFilings"];
+const PROPERTY_KEYS = ["propertyClass", "propertyFilings", "holdings", "orgEntity"];
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME ?? "/usr/local/bin/google-chrome",

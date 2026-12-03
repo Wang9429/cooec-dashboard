@@ -4,6 +4,7 @@
  */
 import { db, patchAccount, resolveSuppliers } from "@/data";
 import type { Account, NatureCode } from "@/data/types";
+import { propertySeed } from "@/data/seed";
 import {
   CCY_BUCKETS,
   DIMENSIONS,
@@ -37,7 +38,7 @@ import {
   type OcfContext,
 } from "@/lib/funds";
 import { childrenOf, reportScope, scopeOrgIds, subtree, type Scope } from "@/lib/org";
-import { classBoard, filingRows, paginate, propertyScope } from "@/lib/property";
+import { classBoard, filingRows, investorMix, paginate, propertyScope, type InvestorMix } from "@/lib/property";
 
 const results: { ok: boolean; name: string; detail: string }[] = [];
 const near = (a: number | null | undefined, b: number | null | undefined, eps = 0.005) =>
@@ -674,6 +675,75 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
     "产权 · 分类快照取不晚于查询日的最近一期：11-13 用 10-31 快照，06-30 用 06-30 快照，此前无快照时为未取得",
     hq.asOf === "2026-10-31" && june.asOf === "2026-06-30" && !classBoard("HQ", "2026-06-29").covered,
     `06-30 合计 ${june.total} 户`,
+  );
+
+  const mix = (orgId: string, d = DATE) => investorMix(orgId, d);
+  const desc = (m: InvestorMix) => (m.kind === "ok" ? `${m.entityName} ${m.asOf}：${m.rows.map((r) => `${r.name} ${r.percent.toFixed(2)}%`).join("、")}` : m.kind);
+  const orgs = db.orgs.map((o) => o.id);
+  const sums = orgs.flatMap((o) => {
+    const m = mix(o);
+    return m.kind === "ok" ? [`${o} ${m.covered.toFixed(4)}`] : [];
+  });
+  check(
+    "出资人 · 每户出资比例合计为 100%（逐户，不归一化），且出资人按比例从高到低排列",
+    sums.length >= 9 &&
+      orgs.every((o) => {
+        const m = mix(o);
+        return m.kind !== "ok" || (m.complete && m.rows.every((r, i) => i === 0 || m.rows[i - 1].percent >= r.percent));
+      }),
+    sums.join("、"),
+  );
+  const hqMix = mix("HQ");
+  const hqAmt = hqMix.kind === "ok" ? hqMix.rows.map((r) => r.amountWan ?? NaN) : [];
+  const hqCap = db.entities.find((e) => e.id === "LE-HQ")?.regCapitalWan;
+  check(
+    "出资人 · 海油工程总部取海油工程本体（LE-HQ）的直接出资人：合成股东名册，金额同一口径（股本），合计等于注册资本，比例 = 金额 ÷ 合计",
+    hqMix.kind === "ok" &&
+      hqMix.entityId === "LE-HQ" &&
+      hqMix.rows.length === 4 &&
+      hqMix.rows.every((r) => r.syn === db.propertyBatch && r.src === "SRC-SUP-HOLD-HQ") &&
+      hqAmt.every(Number.isFinite) &&
+      hqAmt.reduce((t, v) => t + v, 0) === hqCap &&
+      hqMix.rows.every((r) => Math.abs(r.percent - (r.amountWan! / hqCap!) * 100) < 1e-9),
+    `${desc(hqMix)}；注册资本 ${hqCap} 万元`,
+  );
+  check(
+    "出资人 · 原有出资登记未改动：16 条、逐户合计 100%，无出资金额字段",
+    propertySeed.holdings.length === 16 &&
+      [...new Set(propertySeed.holdings.map((h) => h.investeeId))].every(
+        (e) => Math.abs(propertySeed.holdings.filter((h) => h.investeeId === e).reduce((t, h) => t + h.percent, 0) - 100) < 1e-9,
+      ) &&
+      propertySeed.holdings.every((h) => h.amountWan == null && !h.syn),
+    `被出资企业 ${new Set(propertySeed.holdings.map((h) => h.investeeId)).size} 户`,
+  );
+  const ma = mix("ORG-A");
+  const ma1 = mix("ORG-A1");
+  const md = mix("ORG-D");
+  check(
+    "出资人 · 按组织自身法人主体取数：A=所属法人A（本体 100%）；A1=所属法人A1（所属法人A 100%），不并入代管的投资公司A；D=本体 70%+外部股东丁 30%",
+    ma.kind === "ok" && ma.entityId === "LE-A" && ma.rows.length === 1 && ma.rows[0].percent === 100 &&
+      ma1.kind === "ok" && ma1.entityId === "LE-A1" && ma1.rows.length === 1 && ma1.rows[0].name === "所属法人A" &&
+      md.kind === "ok" && md.rows.map((r) => r.percent).join() === "70,30",
+    [ma, ma1, md].map(desc).join("；"),
+  );
+  const branches = db.orgEntity.filter((m) => m.relation === "所属分支").map((m) => m.orgId);
+  check(
+    "出资人 · 非法人分支机构（如境外分支机构A2）无独立出资关系，显示不适用",
+    branches.length > 0 && branches.every((o) => mix(o).kind === "na"),
+    branches.join("、"),
+  );
+  const future: typeof db.holdings = [...db.holdings, { id: "T", investorId: null, investorName: "未来股东", investeeId: "LE-D", percent: 100, asOf: "2026-12-31", src: "T" }];
+  const partial: typeof db.holdings = [{ id: "P", investorId: null, investorName: "部分股东", investeeId: "LE-D", percent: 60, asOf: "2026-06-30", src: "T" }];
+  const fm = investorMix("ORG-D", DATE, future);
+  const pm = investorMix("ORG-D", DATE, partial);
+  check(
+    "出资人 · 历史查询日取不晚于查询日的最近一期快照：06-30 前暂无出资人信息，查询日之后的快照不提前使用，不完整数据不归一化",
+    mix("HQ", "2026-06-29").kind === "missing" &&
+      mix("ORG-A", "2026-03-31").kind === "missing" &&
+      mix("HQ", "2026-06-30").kind === "ok" &&
+      fm.kind === "ok" && fm.asOf === "2026-06-30" &&
+      pm.kind === "ok" && !pm.complete && pm.covered === 60 && pm.rows[0].percent === 60,
+    `03-31 ${mix("HQ", "2026-03-31").kind}；06-30 ${desc(mix("HQ", "2026-06-30"))}`,
   );
 }
 

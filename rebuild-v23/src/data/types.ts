@@ -378,9 +378,36 @@ export interface PropertyFiling {
   src: string;
 }
 
+/** 管理组织与法人主体的对应：“主体”为该组织自身的法人；“管理”为其代管的其他法人；“所属分支”为非法人分支机构所属的法人。 */
+export interface OrgEntityLink {
+  id: string;
+  orgId: string;
+  entityId: string;
+  relation: "主体" | "管理" | "所属分支";
+  src: string;
+}
+
+/**
+ * 直接出资关系（产权登记台账，按快照日登记）。percent 为登记的出资比例（%）；
+ * amountWan 为同一口径（认缴出资额／股本）的出资金额，来源未提供时为空。
+ */
+export interface Holding {
+  id: string;
+  investorId: string | null;
+  investorName: string;
+  investeeId: string;
+  percent: number;
+  amountWan?: number | null;
+  asOf: string;
+  src: string;
+  syn?: string;
+}
+
 export interface PropertySeed {
   propertyClass: PropertyClassRecord[];
   propertyFilings: PropertyFiling[];
+  holdings: Holding[];
+  orgEntity: OrgEntityLink[];
 }
 
 /** 金融服务框架协议中的存款限额（合成配置）。 */

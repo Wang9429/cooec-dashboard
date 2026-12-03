@@ -1,3 +1,4 @@
+import { PROPERTY_BATCH, propertySources, supplementHoldings } from "./property-supplement";
 import { propertySeed, seed } from "./seed";
 import {
   accountMasterPatches,
@@ -70,7 +71,7 @@ export const db = {
   restrictions: seed.restrictions,
   transactions,
   payables: resolveSuppliers([...seed.scenes.smeObligations, ...supplementPayables], supplierMaster),
-  sources: { ...seed.sources, ...supplementSources },
+  sources: { ...seed.sources, ...supplementSources, ...propertySources },
   depositQuotas,
   supplierMaster,
   merchants,
@@ -93,6 +94,9 @@ export const db = {
   entities: seed.entities,
   propertyClass: propertySeed.propertyClass,
   propertyFilings: propertySeed.propertyFilings,
+  orgEntity: propertySeed.orgEntity,
+  holdings: [...propertySeed.holdings, ...supplementHoldings],
+  propertyBatch: PROPERTY_BATCH,
 };
 
 export type Db = typeof db;
