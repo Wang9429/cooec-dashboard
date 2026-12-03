@@ -4,8 +4,8 @@
  * 用法：npx tsx scripts/property-parity.ts [--mode=replica|modified] [--out=文件]
  *   replica（默认）：复刻阶段，筛选栏、分类、事项表（含全部列与详情弹窗）、每页条数、整屏像素均须一致。
  *   modified：调整阶段，事项表只核对 企业名称｜登记类型｜事项内容｜流程状态 四列与条数、顺序；
- *             筛选栏须一致；上半屏左侧已改为出资人构成，只核对右侧企业类型统计表（表头“占比”现为“户数占比”）
- *             的文字与数据截至日期。
+ *             筛选栏须一致；上半屏左侧已改为出资人构成，只核对右侧企业类型统计表除占比列以外各列
+ *             （序号、关系、户数、央企实际出资金额，含合计行）与数据截至日期。
  */
 import fs from "node:fs";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
@@ -79,8 +79,22 @@ async function snap(browser: Browser, base: string, org: string, asof: string, w
   const upperEl = (await page.$('[data-testid="prop-upper"]'))!;
   const upper = norm(await upperEl.evaluate((n) => (n as HTMLElement).innerText));
   const upperPng = Buffer.from(await upperEl.screenshot());
+  const classCells = await page.$eval('[data-testid="prop-class"]', (t) => {
+    const heads = [...t.querySelectorAll("thead th")].map((th) => (th as HTMLElement).innerText.replace(/\s+/g, ""));
+    return [heads, ...[...t.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => [(td as HTMLElement).innerText.trim(), td.colSpan] as [string, number]))];
+  });
+  const [heads0, ...body] = classCells as [string[], ...[string, number][][]];
+  const drop = heads0.findIndex((h) => /占比$/.test(h));
+  const keep = (cells: [string, number][]) => {
+    let col = 0;
+    return cells.filter(([, span]) => {
+      const at = col;
+      col += span;
+      return at !== drop;
+    }).map(([v]) => v);
+  };
   const classTable = norm(
-    `${await page.$eval('[data-testid="prop-class"]', (n) => (n as HTMLElement).innerText)} | ${await page.$eval('[data-testid="prop-class-asof"]', (n) => (n as HTMLElement).innerText).catch(() => "")}`,
+    `${heads0.filter((_, i) => i !== drop).join(" ")} ${body.map((r) => keep(r).join(" ")).join(" ")} | ${await page.$eval('[data-testid="prop-class-asof"]', (n) => (n as HTMLElement).innerText).catch(() => "")}`,
   );
   const screenPng = Buffer.from(await page.screenshot());
   const heads = await page.$$eval('[data-testid="prop-matters"] thead th', (t) => t.map((x) => (x as HTMLElement).innerText.trim()));
@@ -190,7 +204,7 @@ async function main() {
         } else {
           const ka = a.rows.map(keyOf);
           const kb = b.rows.map((r) => r.join("｜"));
-          const classA = a.classTable.replace(/^序号 与国家出资企业关系 户数 占比 /, "序号 与国家出资企业关系 户数 户数占比 ");
+          const classA = a.classTable;
           const sameClass = classA === b.classTable;
           const ok = a.filter === b.filter && a.footer === b.footer && sameClass && JSON.stringify(ka) === JSON.stringify(kb) && a.empty === b.empty && (a.pager.match(/共 \d+ 条/)?.[0] ?? "") === (b.pager.match(/共 \d+ 条/)?.[0] ?? "");
           rec(

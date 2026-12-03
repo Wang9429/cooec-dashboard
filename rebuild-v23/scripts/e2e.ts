@@ -338,6 +338,13 @@ async function main() {
           overlap,
           clipped,
           heads: [...right.querySelectorAll("thead th")].map((t) => (t as HTMLElement).innerText.replace(/\s+/g, "")),
+          classWidths: (() => {
+            const t = (document.querySelector('[data-testid="prop-class"]') as HTMLElement).getBoundingClientRect().width;
+            return [...right.querySelectorAll("thead th")].map((th) => Math.round((th.getBoundingClientRect().width / t) * 1000) / 10);
+          })(),
+          classAlign: [...right.querySelectorAll("thead th")].map(
+            (th, i) => `${getComputedStyle(th).textAlign}/${getComputedStyle(right.querySelectorAll("tbody tr:first-child td")[i]).textAlign}`,
+          ),
           classText: ((document.querySelector('[data-testid="prop-class"]') as HTMLElement | null) as HTMLElement).innerText.replace(/\s+/g, " "),
           total: (document.querySelector('[data-testid="prop-total-count"]') as HTMLElement | null)?.innerText ?? "",
         };
@@ -379,11 +386,17 @@ async function main() {
       u.arcs.join("、"),
     );
     check(
-      "企业类型统计 · 表头「占比」改为「户数占比」，其余字段及 2026-11-13 数据不变（6/2/1/2/7/0，合计 18 户）",
-      u.heads.join("|") === "序号|与国家出资企业关系|户数|户数占比|央企实际出资金额（万元）" &&
+      "企业类型统计 · 仅 序号｜与国家出资企业关系｜户数｜央企实际出资金额（万元）四列，不含户数占比（含合计行）；2026-11-13 数据不变（6/2/1/2/7/0，合计 18 户）",
+      u.heads.join("|") === "序号|与国家出资企业关系|户数|央企实际出资金额（万元）" &&
+        !u.classText.includes("%") &&
         u.total === "18" &&
-        /全资企业 6 33\.33%.*参股 2 11\.11%.*实际控制企业 1 5\.56%.*绝对控股企业 2 11\.11%.*非法人分支机构 7 38\.89%.*未注册管理机构 0 0\.00%/.test(u.classText),
-      u.classText.slice(0, 160),
+        u.classText.includes("全资企业 6 263,000.00 2 参股 2 19,880.00 3 实际控制企业 1 4,800.00 4 绝对控股企业 2 — 5 非法人分支机构 7 — 6 未注册管理机构 0 0.00 合计 18 —"),
+      u.classText,
+    );
+    check(
+      "企业类型统计 · 列宽约 8%／48%／14%／30%；金额列右对齐，其余列居中",
+      [8, 48, 14, 30].every((p, i) => Math.abs(u.classWidths[i] - p) <= 1) && u.classAlign.join(",") === "center/center,center/center,center/center,right/right",
+      `列宽 ${u.classWidths.join("／")}%；${u.classAlign.join("，")}`,
     );
     const cases: [string, string, (x: Awaited<ReturnType<typeof upper>>) => boolean, string][] = [
       ["ORG-A", "所属单位A：左侧为所属法人A（海油工程本体 100%，整环单色），右侧 4 户", (x) => x.subject.startsWith("所属法人A ·") && x.arcs.length === 1 && x.arcs[0].includes(":1:") && x.total === "4", ""],

@@ -103,14 +103,13 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
 
 function ClassTable({ board }: { board: ClassBoard }) {
   return (
-    <table data-testid="prop-class" className="h-full w-full border-separate border-spacing-0 text-[13px] text-[#17325c]">
+    <table data-testid="prop-class" className="h-full w-full table-fixed border-separate border-spacing-0 text-[13px] text-[#17325c]">
       <thead>
         <tr className="bg-[#5e6d82] text-white">
-          <th className="w-12 px-2 py-1 text-center font-medium">序号</th>
-          <th className="px-2 py-1 text-center font-medium">与国家出资企业关系</th>
-          <th className="w-14 px-2 py-1 text-center font-medium">户数</th>
-          <th className="w-[5rem] px-2 py-1 text-center font-medium">户数占比</th>
-          <th className="w-[8.6rem] px-2 py-1 text-center font-medium leading-tight">
+          <th className="w-[8%] px-2 py-1 text-center font-medium">序号</th>
+          <th className="w-[48%] px-2 py-1 text-center font-medium">与国家出资企业关系</th>
+          <th className="w-[14%] px-2 py-1 text-center font-medium">户数</th>
+          <th className="w-[30%] px-2 py-1 text-right font-medium leading-tight">
             央企实际出资金额
             <br />
             （万元）
@@ -123,7 +122,6 @@ function ClassTable({ board }: { board: ClassBoard }) {
             <td className="px-2 py-0.5 text-center leading-5">{i + 1}</td>
             <td className="px-2 py-0.5 text-center leading-5">{r.relation}</td>
             <td className="num px-2 py-0.5 text-center leading-5">{board.covered ? r.count : "—"}</td>
-            <td className="num px-2 py-0.5 text-center leading-5">{pct(r.share)}</td>
             <td className="num px-2 py-0.5 text-right leading-5">{wan(board.covered ? r.centralWan : null)}</td>
           </tr>
         ))}
@@ -133,9 +131,6 @@ function ClassTable({ board }: { board: ClassBoard }) {
           </td>
           <td className="num px-2 py-0.5 text-center leading-5" data-testid="prop-total-count">
             {board.covered ? board.total : "—"}
-          </td>
-          <td className="num px-2 py-0.5 text-center leading-5">
-            {board.covered ? (board.total > 0 ? "100.00%" : "0.00%") : "—"}
           </td>
           <td className="num px-2 py-0.5 text-right leading-5" data-testid="prop-total-wan">
             {wan(board.covered ? board.totalWan : null)}
