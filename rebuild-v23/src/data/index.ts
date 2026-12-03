@@ -1,4 +1,4 @@
-import { seed } from "./seed";
+import { propertySeed, seed } from "./seed";
 import {
   accountMasterPatches,
   buildFundDocs,
@@ -90,6 +90,9 @@ export const db = {
   pmContracts: seed.pmContracts,
   pmInvoices: seed.pmInvoices,
   pmReceipts: seed.pmReceipts,
+  entities: seed.entities,
+  propertyClass: propertySeed.propertyClass,
+  propertyFilings: propertySeed.propertyFilings,
 };
 
 export type Db = typeof db;

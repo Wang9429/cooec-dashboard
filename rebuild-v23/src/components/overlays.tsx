@@ -87,6 +87,48 @@ export function Modal({
   );
 }
 
+/** 标题由内容自行放置的对话框（标题随正文一起滚动）。 */
+export function Dialog({
+  open,
+  onOpenChange,
+  className,
+  children,
+  ...rest
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  className?: string;
+  children: ReactNode;
+  "data-testid"?: string;
+}) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Portal>
+        <D.Backdrop className="fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs" />
+        <D.Popup
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm",
+            className,
+          )}
+          {...rest}
+        >
+          {children}
+          <D.Close className={cn(closeBtn, "top-2 right-2")}>
+            <X />
+            <span className="sr-only">Close</span>
+          </D.Close>
+        </D.Popup>
+      </D.Portal>
+    </D.Root>
+  );
+}
+
+export const DialogTitle = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-col gap-2">
+    <D.Title className="font-heading text-base leading-none font-medium">{children}</D.Title>
+  </div>
+);
+
 const TRIGGER =
   "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 const ITEM =

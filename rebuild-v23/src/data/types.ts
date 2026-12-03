@@ -332,8 +332,55 @@ export interface SeedData {
   pmContracts: PmContract[];
   pmInvoices: PmInvoice[];
   pmReceipts: PmReceipt[];
+  entities: LegalEntity[];
   scenes: { smeObligations: PayableObligation[] };
   sources: Record<string, Source>;
+}
+
+export interface LegalEntity {
+  id: string;
+  name: string;
+  regNo: string;
+  isRoot: boolean;
+  overseas: boolean;
+  regCapitalWan: number | null;
+  validFrom: string;
+}
+
+export type PropertyRelation = "全资企业" | "参股" | "实际控制企业" | "绝对控股企业" | "非法人分支机构" | "未注册管理机构";
+
+/** 产权主体按快照日登记的与国家出资企业关系；subjectId 为法人实体或（非法人分支机构的）组织编码。 */
+export interface PropertyClassRecord {
+  subjectId: string;
+  orgId: string;
+  relation: PropertyRelation;
+  centralWan: number | null;
+  asOf: string;
+  src: string;
+}
+
+export type FilingStatus = "办理中" | "完成" | "终止";
+
+export interface PropertyFilingEvent {
+  date: string;
+  at?: string;
+  status: FilingStatus;
+}
+
+/** 产权登记事项台账；events 按时间先后排列，流程状态按查询日之前最后一个事件确定。 */
+export interface PropertyFiling {
+  id: string;
+  entityId: string;
+  orgId: string;
+  type: string;
+  description: string;
+  events: PropertyFilingEvent[];
+  src: string;
+}
+
+export interface PropertySeed {
+  propertyClass: PropertyClassRecord[];
+  propertyFilings: PropertyFiling[];
 }
 
 /** 金融服务框架协议中的存款限额（合成配置）。 */

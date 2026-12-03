@@ -1,4 +1,4 @@
-// 从仓库中已发布的 V2.3 静态包读取演示数据（只读），写入 data/v23-seed.json。
+// 从仓库中已发布的 V2.3 静态包读取演示数据（只读），写入 data/v23-seed.json 与 data/v23-property-seed.json。
 // 做法：本地打开原页面，拦截 Turbopack 运行时脚本，在内存中暴露模块缓存，
 // 再读取数据模块导出的合成数据对象。不修改任何发布文件。
 // 需先运行：npm run serve:original（4173）。
@@ -17,6 +17,8 @@ const KEYS = [
   "invCompletions", "handovers", "invGuidance", "engProjects", "intlRevenue", "intlRevPlans", "intlAwards",
   "intlAwardTargets", "pmProjects", "pmContracts", "pmInvoices", "pmReceipts",
 ];
+/** 产权管理页另行导出，不改动 v23-seed.json。 */
+const PROPERTY_KEYS = ["propertyClass", "propertyFilings"];
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME ?? "/usr/local/bin/google-chrome",
@@ -47,6 +49,16 @@ const json = await page.evaluate(
   KEYS,
   DATA_MODULE,
 );
+const property = await page.evaluate(
+  (keys, id) => {
+    const f = globalThis.__tpC.get(id).exports.f;
+    return JSON.stringify(Object.fromEntries(keys.map((k) => [k, f[k]])));
+  },
+  PROPERTY_KEYS,
+  DATA_MODULE,
+);
 await browser.close();
 fs.writeFileSync(path.join(here, "data", "v23-seed.json"), json);
 console.log(`已写入 data/v23-seed.json（${json.length} 字节）`);
+fs.writeFileSync(path.join(here, "data", "v23-property-seed.json"), property);
+console.log(`已写入 data/v23-property-seed.json（${property.length} 字节）`);

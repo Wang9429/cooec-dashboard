@@ -1,0 +1,133 @@
+import { db } from "@/data";
+import type { FilingStatus, PropertyFiling, PropertyRelation } from "@/data/types";
+import { getOrg } from "./org";
+
+export const RELATIONS: PropertyRelation[] = ["全资企业", "参股", "实际控制企业", "绝对控股企业", "非法人分支机构", "未注册管理机构"];
+
+/** 产权页企业名称筛选只列总部、二级单位、三级单位；分支机构不作为筛选对象。 */
+const FILTER_TYPES = new Set(["总部", "二级单位", "三级单位"]);
+export const propertyOrgs = () => db.orgs.filter((o) => FILTER_TYPES.has(o.type));
+
+/** 所选企业及其全部下级（按管理组织父子关系）；产权页始终含下级。未知企业取全部组织。 */
+export function propertyScope(orgId: string): string[] {
+  if (!getOrg(orgId)) return db.orgs.map((o) => o.id);
+  const out = [orgId];
+  const walk = (id: string) => {
+    for (const o of db.orgs) if (o.parentId === id) (out.push(o.id), walk(o.id));
+  };
+  walk(orgId);
+  return out;
+}
+
+export const orgDepth = (id: string) => {
+  let n = 0;
+  let o = getOrg(id);
+  while (o?.parentId) (n += 1, (o = getOrg(o.parentId)));
+  return n;
+};
+
+/** 产权主体在查询日已设立：法人实体看成立日且不含国家出资企业本体；非法人分支机构看组织设立日。 */
+function subjectValid(subjectId: string, asOf: string): boolean {
+  const e = db.entities.find((x) => x.id === subjectId);
+  if (e) return !e.isRoot && e.validFrom <= asOf;
+  const o = getOrg(subjectId);
+  return !!o && !!o.validFrom && o.validFrom <= asOf;
+}
+
+export interface ClassRow {
+  relation: PropertyRelation;
+  count: number;
+  share: number | null;
+  centralWan: number | null;
+}
+
+export interface ClassBoard {
+  covered: boolean;
+  /** 实际使用的分类快照日（不晚于查询日的最近一期） */
+  asOf: string | null;
+  total: number;
+  totalWan: number | null;
+  rows: ClassRow[];
+}
+
+/** 企业类型—与国家出资企业关系：取不晚于查询日的最近一期快照，同一产权主体只计一次。 */
+export function classBoard(orgId: string, asOf: string): ClassBoard {
+  const scope = new Set(propertyScope(orgId));
+  const pool = db.propertyClass.filter((r) => r.asOf <= asOf && scope.has(r.orgId) && subjectValid(r.subjectId, asOf));
+  const snap = [...new Set(pool.map((r) => r.asOf))].sort().at(-1) ?? null;
+  if (!snap)
+    return {
+      covered: false,
+      asOf: snap,
+      total: 0,
+      totalWan: null,
+      rows: RELATIONS.map((relation) => ({ relation, count: 0, share: null, centralWan: null })),
+    };
+  const acc = new Map(RELATIONS.map((r) => [r, { count: 0, wan: 0, missing: false }]));
+  const seen = new Set<string>();
+  for (const r of pool.filter((x) => x.asOf === snap)) {
+    if (seen.has(r.subjectId)) continue;
+    seen.add(r.subjectId);
+    const a = acc.get(r.relation)!;
+    a.count += 1;
+    if (r.centralWan == null) a.missing = true;
+    else a.wan += r.centralWan;
+  }
+  const total = [...acc.values()].reduce((t, a) => t + a.count, 0);
+  const rows = RELATIONS.map((relation) => {
+    const a = acc.get(relation)!;
+    return {
+      relation,
+      count: a.count,
+      share: total > 0 ? (a.count / total) * 100 : 0,
+      centralWan: a.count === 0 ? 0 : a.missing ? null : a.wan,
+    };
+  });
+  const nonEmpty = rows.filter((r) => r.count > 0);
+  return {
+    covered: true,
+    asOf: snap,
+    rows,
+    total,
+    totalWan: nonEmpty.some((r) => r.centralWan == null) ? null : nonEmpty.reduce((t, r) => t + (r.centralWan ?? 0), 0),
+  };
+}
+
+export interface FilingRow {
+  filing: PropertyFiling;
+  /** 查询日的流程状态：查询日及之前最后一个流程事件的状态 */
+  status: FilingStatus;
+  start: string;
+  startAt: string;
+  /** 完成或终止的日期；查询日仍在办理的为空 */
+  end: string | null;
+  endAt: string | null;
+}
+
+/** 查询日的流程状态；查询日之前尚未发起的事项返回 null（不展示）。 */
+export function filingAt(f: PropertyFiling, asOf: string): Omit<FilingRow, "filing"> | null {
+  const evs = f.events.filter((e) => e.date <= asOf);
+  if (evs.length === 0) return null;
+  const last = evs[evs.length - 1];
+  const closed = last.status === "完成" || last.status === "终止";
+  const first = evs[0];
+  return {
+    status: last.status,
+    start: first.date,
+    startAt: first.at ?? first.date,
+    end: closed ? last.date : null,
+    endAt: closed ? (last.at ?? last.date) : null,
+  };
+}
+
+/** 所选企业及下级的产权登记事项，按流程发起日期从近到远排列（与 V2.3 原排序一致）。 */
+export function filingRows(orgId: string, asOf: string): FilingRow[] {
+  const scope = new Set(propertyScope(orgId));
+  return db.propertyFilings
+    .filter((f) => scope.has(f.orgId))
+    .flatMap((f) => {
+      const s = filingAt(f, asOf);
+      return s ? [{ filing: f, ...s }] : [];
+    })
+    .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start || a.filing.id < b.filing.id ? -1 : 1));
+}

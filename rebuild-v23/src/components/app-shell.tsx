@@ -1,12 +1,13 @@
 "use client";
 
-import { Calendar, Info, Maximize2, Minimize2 } from "lucide-react";
+import { Calendar, ChevronDown, Info, Maximize2, Minimize2, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/data";
 import { cn } from "@/lib/cn";
 import { ancestors, orgDisplayName, scopeParams, type Scope } from "@/lib/org";
+import { orgDepth, propertyOrgs } from "@/lib/property";
 import { useScope } from "@/lib/scope";
 import { DataNotes } from "./data-notes";
 import { Modal, OrgSelect } from "./overlays";
@@ -14,12 +15,12 @@ import { Segmented } from "./ui";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-/** 本工程只重建综合总览与资金管理；其余页面仍链接到 V2.3 发布包中的原页面。 */
+/** 本工程重建综合总览、资金管理与产权管理；其余页面仍链接到 V2.3 发布包中的原页面。 */
 const NAV = [
   { href: "/overview/", label: "综合总览", rebuilt: true },
   { href: "/investment/", label: "投资管理", rebuilt: false },
   { href: "/funds/", label: "资金管理", rebuilt: true },
-  { href: "/property-rights/", label: "产权管理", rebuilt: false },
+  { href: "/property-rights/", label: "产权管理", rebuilt: true },
   { href: "/international-business/", label: "国际化业务", rebuilt: false },
   { href: "/engineering-projects/", label: "工程项目管理", rebuilt: false },
 ];
@@ -139,6 +140,124 @@ function Header() {
   );
 }
 
+function AsOfInput({ label }: { label: string }) {
+  const { scope, setScope } = useScope();
+  return (
+    <label className="ml-auto flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+      {label}
+      <span className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[#d5e4f5] bg-white px-3 text-[#17325c] shadow-sm">
+        <span className="num pointer-events-none text-[0.95rem]" data-testid="fund-asof-text">
+          {scope.asOf}
+        </span>
+        <Calendar className="pointer-events-none size-4 text-[#2F6FE4]" aria-hidden />
+        <input
+          type="date"
+          data-testid="fund-asof"
+          aria-label={label}
+          value={scope.asOf}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setScope({ asOf: v });
+          }}
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </span>
+    </label>
+  );
+}
+
+/** 产权管理：按企业名称（总部、二级、三级单位，可搜索）与查询日期筛选，始终含下级。 */
+function PropertyFilterBar() {
+  const { scope, setScope } = useScope();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest("[data-prop-org-root]")) setOpen(false);
+    };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+  const orgs = useMemo(() => propertyOrgs(), []);
+  const q = query.trim();
+  const list = useMemo(() => {
+    if (!q) return orgs;
+    const hit = new Set(orgs.filter((o) => orgDisplayName(o.id).includes(q) || o.name.includes(q)).map((o) => o.id));
+    for (const id of [...hit]) {
+      let o = orgs.find((x) => x.id === id);
+      while (o?.parentId) {
+        hit.add(o.parentId);
+        const pid = o.parentId;
+        o = orgs.find((x) => x.id === pid);
+      }
+    }
+    return orgs.filter((o) => hit.has(o.id));
+  }, [q, orgs]);
+  return (
+    <div className="bg-transparent">
+      <div className="mx-auto flex max-w-[1880px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 lg:px-6">
+        <label data-prop-org-root className="relative flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+          企业名称
+          <button
+            type="button"
+            aria-label="企业名称"
+            aria-expanded={open}
+            data-testid="prop-org"
+            onClick={() => setOpen((v) => !v)}
+            className="inline-flex h-9 min-w-56 items-center justify-between gap-3 rounded-lg border border-[#d5e4f5] bg-white px-3 text-left text-[0.95rem] text-[#17325c] shadow-sm"
+          >
+            <span className="truncate">{orgDisplayName(scope.orgId)}</span>
+            <ChevronDown className="size-4 shrink-0 text-[#2F6FE4]" />
+          </button>
+          {open && (
+            <div className="absolute left-0 top-11 z-40 w-80 rounded-lg border border-[#d5e4f5] bg-white p-2 shadow-lg">
+              <div className="mb-2 flex items-center gap-2 rounded-md border border-[#d5e4f5] px-2">
+                <Search className="size-4 text-[#7b8da8]" />
+                <input
+                  autoFocus
+                  aria-label="搜索企业"
+                  data-testid="prop-org-search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="搜索企业名称"
+                  className="h-8 w-full bg-transparent text-sm outline-none"
+                />
+              </div>
+              <div role="listbox" aria-label="企业名称" className="max-h-80 overflow-auto">
+                {list.length === 0 ? (
+                  <div className="px-2 py-3 text-sm text-[#5b6b85]">没有匹配的企业</div>
+                ) : (
+                  list.map((o) => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="option"
+                      aria-selected={o.id === scope.orgId}
+                      data-testid={`prop-org-${o.id}`}
+                      onClick={() => {
+                        setScope({ orgId: o.id });
+                        setOpen(false);
+                        setQuery("");
+                      }}
+                      className="block w-full truncate rounded px-2 py-1.5 text-left text-sm text-[#17325c] hover:bg-[#f3f7fd] aria-selected:bg-[#e8f1ff]"
+                      style={{ paddingLeft: 8 + 16 * orgDepth(o.id) }}
+                    >
+                      {orgDisplayName(o.id)}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </label>
+        <AsOfInput label="查询日期" />
+      </div>
+    </div>
+  );
+}
+
 function FilterBar() {
   const path = usePathname();
   const { scope, setScope } = useScope();
@@ -167,26 +286,7 @@ function FilterBar() {
             ]}
           />
         </div>
-        <label className="ml-auto flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
-          {dateLabel}
-          <span className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[#d5e4f5] bg-white px-3 text-[#17325c] shadow-sm">
-            <span className="num pointer-events-none text-[0.95rem]" data-testid="fund-asof-text">
-              {scope.asOf}
-            </span>
-            <Calendar className="pointer-events-none size-4 text-[#2F6FE4]" aria-hidden />
-            <input
-              type="date"
-              data-testid="fund-asof"
-              aria-label={dateLabel}
-              value={scope.asOf}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (/^\d{4}-\d{2}-\d{2}$/.test(v)) setScope({ asOf: v });
-              }}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            />
-          </span>
-        </label>
+        <AsOfInput label={dateLabel} />
       </div>
     </div>
   );
@@ -196,23 +296,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const home = path === "/";
   const overview = isPath(path, "/overview");
+  const property = !!path?.startsWith("/property-rights");
   const synthetic = overview || isPath(path, "/funds");
   return (
-    <div className={`flex min-h-screen flex-col bg-[#e7f3fc] ${overview ? "h-dvh" : ""}`}>
+    <div className={`flex min-h-screen flex-col bg-[#e7f3fc] ${overview || property ? "h-dvh" : ""}`}>
       <Header />
-      {!home && <FilterBar />}
+      {!home && (property ? <PropertyFilterBar /> : <FilterBar />)}
       <main
-        className={`mx-auto w-full max-w-[1880px] flex-1 px-4 lg:px-6 ${overview ? "flex min-h-0 flex-col pt-3 pb-6" : home ? "py-4" : "py-3"}`}
+        className={`mx-auto w-full max-w-[1880px] flex-1 px-4 lg:px-6 ${overview ? "flex min-h-0 flex-col pt-3 pb-6" : property ? "flex min-h-0 flex-col py-3" : home ? "py-4" : "py-3"}`}
       >
         {children}
       </main>
-      <footer className="border-t border-[#d6e0ee] bg-white/70">
-        <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-[#6a7891] lg:px-6">
-          {home && <span>合成示例 · V2.3.0 · 批次 {db.meta.batch} · 未接入真实业务系统</span>}
-          <span>只读展示 · 金额单位：万元（另注明者除外）</span>
-          {synthetic ? <span data-testid="footer-synthetic">合成数据</span> : null}
-        </div>
-      </footer>
+      {!property && (
+        <footer className="border-t border-[#d6e0ee] bg-white/70">
+          <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-[#6a7891] lg:px-6">
+            {home && <span>合成示例 · V2.3.0 · 批次 {db.meta.batch} · 未接入真实业务系统</span>}
+            <span>只读展示 · 金额单位：万元（另注明者除外）</span>
+            {synthetic ? <span data-testid="footer-synthetic">合成数据</span> : null}
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

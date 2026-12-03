@@ -37,6 +37,7 @@ import {
   type OcfContext,
 } from "@/lib/funds";
 import { childrenOf, reportScope, scopeOrgIds, subtree, type Scope } from "@/lib/org";
+import { classBoard, filingRows, propertyScope } from "@/lib/property";
 
 const results: { ok: boolean; name: string; detail: string }[] = [];
 const near = (a: number | null | undefined, b: number | null | undefined, eps = 0.005) =>
@@ -592,6 +593,77 @@ for (const [label, s] of [SCOPES[0], SCOPES[2], ["所属单位E 含下级", scop
   check("零值 · 所属单位G 期间内无经营单据，抵消后为 0（不是“—”）", g?.after === 0);
   const childless = childrenOf("ORG-G").length === 0;
   check("零值 · 所属单位G 无下级，不显示“查看下级”", childless && g?.expandable === false);
+}
+
+/* ---------- 产权管理：分类户数、所属单位范围、登记事项的历史状态 ---------- */
+{
+  const counts = (orgId: string) => {
+    const b = classBoard(orgId, DATE);
+    return Object.fromEntries(b.rows.map((r) => [r.relation, r.count])) as Record<string, number>;
+  };
+  const hq = classBoard("HQ", DATE);
+  const c = counts("HQ");
+  check(
+    "产权 · 海油工程总部 2026-11-13：合计 18 户（全资 6、参股 2、实际控制 1、绝对控股 2、非法人分支机构 7、未注册管理机构 0），事项 18 条",
+    hq.total === 18 &&
+      c["全资企业"] === 6 &&
+      c["参股"] === 2 &&
+      c["实际控制企业"] === 1 &&
+      c["绝对控股企业"] === 2 &&
+      c["非法人分支机构"] === 7 &&
+      c["未注册管理机构"] === 0 &&
+      filingRows("HQ", DATE).length === 18,
+    `数据截至 ${hq.asOf}；${hq.rows.map((r) => `${r.relation} ${r.count}`).join("、")}；事项 ${filingRows("HQ", DATE).length} 条`,
+  );
+  const a = classBoard("ORG-A", DATE);
+  check(
+    "产权 · 所属单位A：合计 4 户，含境外分支机构A2（非法人分支机构 1 户），事项 5 条",
+    a.total === 4 &&
+      counts("ORG-A")["非法人分支机构"] === 1 &&
+      propertyScope("ORG-A").includes("ORG-OV") &&
+      db.propertyClass.some((r) => r.asOf === a.asOf && r.subjectId === "ORG-OV" && r.relation === "非法人分支机构") &&
+      filingRows("ORG-A", DATE).length === 5,
+    `范围 ${propertyScope("ORG-A").join("、")}；事项 ${filingRows("ORG-A", DATE).length} 条`,
+  );
+  const a1 = classBoard("ORG-A1", DATE);
+  check(
+    "产权 · 下属三级单位A1：合计 2 户，不含上级单位A及兄弟单位A2",
+    a1.total === 2 && JSON.stringify(propertyScope("ORG-A1")) === JSON.stringify(["ORG-A1"]),
+    `范围 ${propertyScope("ORG-A1").join("、")}；${a1.rows.filter((r) => r.count).map((r) => `${r.relation} ${r.count}`).join("、")}`,
+  );
+  const dates = ["2025-12-31", "2026-03-31", "2026-06-04", "2026-06-05", "2026-06-30", "2026-10-31", "2026-11-13", "2026-11-20"];
+  const bad: string[] = [];
+  for (const d of dates)
+    for (const r of filingRows("HQ", d)) {
+      const evs = r.filing.events;
+      if (evs[0].date > d) bad.push(`${d} ${r.filing.id} 未发起即展示`);
+      const done = evs.find((e) => e.status === "完成");
+      if (r.status === "完成" && (!done || done.date > d)) bad.push(`${d} ${r.filing.id} 提前显示完成`);
+    }
+  const hidden = dates.flatMap((d) => db.propertyFilings.filter((f) => f.events[0].date <= d && !filingRows("HQ", d).some((r) => r.filing.id === f.id)).map((f) => `${d} ${f.id}`));
+  check(
+    "产权 · 历史查询日：查询日之后才发起的事项不展示，之后才完成的事项不提前显示为完成；已发起的事项不遗漏",
+    bad.length === 0 && hidden.length === 0,
+    bad.concat(hidden.map((x) => `${x} 遗漏`)).join("；") || dates.map((d) => `${d} ${filingRows("HQ", d).length} 条`).join("、"),
+  );
+  const reg1 = (d: string) => filingRows("ORG-A1", d).find((r) => r.filing.id === "REG-001")?.status ?? "不展示";
+  check(
+    "产权 · REG-001（A1 变动产权登记）：06-04 不展示，06-05 至 11-19 办理中，11-20 完成",
+    reg1("2026-06-04") === "不展示" && reg1("2026-06-05") === "办理中" && reg1(DATE) === "办理中" && reg1("2026-11-19") === "办理中" && reg1("2026-11-20") === "完成",
+    `06-04 ${reg1("2026-06-04")}、06-05 ${reg1("2026-06-05")}、11-13 ${reg1(DATE)}、11-20 ${reg1("2026-11-20")}`,
+  );
+  const order = filingRows("HQ", DATE).map((r) => r.start);
+  check(
+    "产权 · 事项按流程发起日期从近到远排列（日期字段保留在数据中，仅用于判断与排序）",
+    order.every((d, i) => i === 0 || order[i - 1] >= d),
+    `首条 ${order[0]}，末条 ${order.at(-1)}`,
+  );
+  const june = classBoard("HQ", "2026-06-30");
+  check(
+    "产权 · 分类快照取不晚于查询日的最近一期：11-13 用 10-31 快照，06-30 用 06-30 快照，此前无快照时为未取得",
+    hq.asOf === "2026-10-31" && june.asOf === "2026-06-30" && !classBoard("HQ", "2026-06-29").covered,
+    `06-30 合计 ${june.total} 户`,
+  );
 }
 
 /* ---------- 合成样本标注 ---------- */
