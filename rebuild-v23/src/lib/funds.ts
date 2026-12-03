@@ -1,6 +1,6 @@
 /** 资金管理页与综合总览资金卡片共用的查询。 */
 import { db } from "@/data";
-import type { Account, DepositQuota, FundDoc } from "@/data/types";
+import type { Account, DepositQuota, FundDoc, Source, Transaction } from "@/data/types";
 import { sum, toWan } from "./format";
 import { fxMonthRate, fxRateAsOf } from "./metric";
 import {
@@ -444,8 +444,8 @@ export function flowAccounts(orgIds: string[], from: string, to: string) {
   };
 }
 
-/** 收付流水是否覆盖 from—to：每个月的流水来源业务日须不早于该月月末（当月为 to）。 */
-export function flowCoverage(from: string, to: string) {
+/** from—to 跨越的月份（YYYY-MM）。 */
+function monthsBetween(from: string, to: string) {
   const months: string[] = [];
   let y = Number(from.slice(0, 4));
   let m = Number(from.slice(5, 7));
@@ -457,12 +457,24 @@ export function flowCoverage(from: string, to: string) {
       y += 1;
     }
   }
-  const missing = months.filter((mo) => {
-    const src = db.sources[`SRC-TX-${mo}`];
-    const need = mo === to.slice(0, 7) ? to : monthEnd(mo);
-    return !src?.bizDate || src.bizDate < need;
-  });
-  return { covered: months.length > 0 && missing.length === 0, months, missing };
+  return months;
+}
+
+/** 收付流水某月对某单位是否已取得：来源业务日不早于该月月末（当月为 to），且覆盖该单位。 */
+function monthSource(mo: string, to: string, orgId: string | null, sources: Record<string, Source>) {
+  const src = sources[`SRC-TX-${mo}`];
+  const need = mo === to.slice(0, 7) ? to : monthEnd(mo);
+  if (!src?.bizDate || src.bizDate < need) return null;
+  if (orgId && src.orgIds && !src.orgIds.includes(orgId)) return null;
+  return src;
+}
+
+/** 收付流水是否覆盖 from—to；opsOnly 为只含经营类收付的月份。 */
+export function flowCoverage(from: string, to: string, sources: Record<string, Source> = db.sources) {
+  const months = monthsBetween(from, to);
+  const missing = months.filter((mo) => !monthSource(mo, to, null, sources));
+  const opsOnly = months.filter((mo) => sources[`SRC-TX-${mo}`]?.coverage === "经营类");
+  return { covered: months.length > 0 && missing.length === 0, months, missing, opsOnly };
 }
 
 export function flowSpan(asOf: string, span: "day" | "month") {
@@ -503,49 +515,146 @@ export function ocfPeriod(asOf: string) {
   return { from: `${w.year}-01-01`, to: w.end, label: windowLabel(w) };
 }
 
-const docOrg = new Map<string, FundDoc[]>();
-for (const d of db.fundDocs) if (d.cashFlowClass === "经营活动") docOrg.set(d.orgId, [...(docOrg.get(d.orgId) ?? []), d]);
+/** 对方单位性质：只按确认单上的对方单位编码判断；编码缺失或在两份主数据中都查不到时为“未识别”。 */
+export type CounterpartyClass = "内部" | "外部" | "未识别";
 
-const allOrgIds = new Set(db.orgs.map((o) => o.id));
-
-const docCny = (d: FundDoc) => d.amount * fxMonthRate(d.ccy, d.bizDate);
-
-/**
- * 一组单位在期间内的经营类确认单汇总（元）：
- * 抵消前 = 经营收款 − 经营付款；调整 = 海工内部经营付款 − 海工内部经营收款；抵消后 = 抵消前 + 调整。
- * 对方单位是否属海工内部，以确认单上的对方单位编码对照海工全部管理组织判断，与当前筛选无关。
- */
-export function ocfOf(orgIds: string[], from: string, to: string) {
-  let recv = 0;
-  let pay = 0;
-  let innerRecv = 0;
-  let innerPay = 0;
-  let n = 0;
-  for (const id of orgIds)
-    for (const d of docOrg.get(id) ?? []) {
-      if (d.bizDate < from || d.bizDate > to) continue;
-      const v = docCny(d);
-      const inner = d.counterpartyOrgId != null && allOrgIds.has(d.counterpartyOrgId);
-      n += 1;
-      if (d.direction === "in") {
-        recv += v;
-        if (inner) innerRecv += v;
-      } else {
-        pay += v;
-        if (inner) innerPay += v;
-      }
-    }
-  const before = recv - pay;
-  const adjust = innerPay - innerRecv;
-  return { before, adjust, after: before + adjust, recv, pay, innerRecv, innerPay, n };
+export interface OcfContext {
+  docs: FundDoc[];
+  transactions: Transaction[];
+  sources: Record<string, Source>;
+  accountOrg: Map<string, string>;
+  orgCodes: Set<string>;
+  merchantCodes: Set<string>;
+  docSource: string;
 }
 
+export const defaultOcfContext: OcfContext = {
+  docs: db.fundDocs,
+  transactions: db.transactions,
+  sources: db.sources,
+  accountOrg,
+  orgCodes: new Set(db.orgs.map((o) => o.id)),
+  merchantCodes: new Set(db.merchants.map((m) => m.code)),
+  docSource: "SRC-SUP-DOC",
+};
+
+export function counterpartyClass(code: string | null, ctx: OcfContext = defaultOcfContext): CounterpartyClass {
+  if (!code) return "未识别";
+  if (ctx.orgCodes.has(code)) return "内部";
+  if (ctx.merchantCodes.has(code)) return "外部";
+  return "未识别";
+}
+
+export const docCny = (d: Pick<FundDoc, "amount" | "ccy" | "bizDate">) => d.amount * fxMonthRate(d.ccy, d.bizDate);
+
+export interface UnitCoverage {
+  orgId: string;
+  complete: boolean;
+  /** 未取得收付流水的月份 */
+  missingMonths: string[];
+  /** 确认单台账未覆盖整个期间 */
+  ledgerGap: boolean;
+  /** 期间内没有关联确认单的收付流水 */
+  unlinked: string[];
+  /** 现金流量分类为“未分类”的确认单 */
+  unclassified: string[];
+}
+
+/** 某单位某期间的数据是否完整取得：各月流水已取得、确认单台账覆盖全期、每笔流水都有确认单且已分类。 */
+export function unitCoverage(orgId: string, from: string, to: string, ctx: OcfContext = defaultOcfContext): UnitCoverage {
+  const missingMonths = monthsBetween(from, to).filter((mo) => !monthSource(mo, to, orgId, ctx.sources));
+  const ledger = ctx.sources[ctx.docSource];
+  const ledgerGap = !ledger?.from || !ledger.bizDate || ledger.from > from || ledger.bizDate < to;
+  const linked = new Set(ctx.docs.map((d) => d.txId));
+  const unlinked = ctx.transactions
+    .filter((t) => t.status === "success" && t.date >= from && t.date <= to && ctx.accountOrg.get(t.accountId) === orgId)
+    .filter((t) => !linked.has(t.id))
+    .map((t) => t.id);
+  const unclassified = ctx.docs
+    .filter((d) => d.orgId === orgId && d.bizDate >= from && d.bizDate <= to && d.cashFlowClass === "未分类")
+    .map((d) => d.no);
+  return {
+    orgId,
+    complete: missingMonths.length === 0 && !ledgerGap && unlinked.length === 0 && unclassified.length === 0,
+    missingMonths,
+    ledgerGap,
+    unlinked,
+    unclassified,
+  };
+}
+
+export interface OcfResult {
+  /** 抵消前、调整、抵消后（元）；数据不完整时为 null，对方单位未识别时调整与抵消后为 null。 */
+  before: number | null;
+  adjust: number | null;
+  after: number | null;
+  /** 已取得部分的小计（元），仅供核对，不作为累计值展示。 */
+  known: { recv: number; pay: number; innerRecv: number; innerPay: number };
+  count: { recv: number; pay: number; innerRecv: number; innerPay: number; unknown: number };
+  incomplete: UnitCoverage[];
+  unknownDocs: FundDoc[];
+}
+
+/**
+ * 一组单位在期间内的经营活动确认单汇总：
+ * 抵消前 = 经营收款 − 经营付款；调整 = 海工内部经营付款 − 海工内部经营收款；抵消后 = 抵消前 + 调整。
+ * 是否内部以对方单位编码对照海工全部管理组织判断，与当前筛选无关；未识别的不按外部处理。
+ */
+export function ocfOf(orgIds: string[], from: string, to: string, ctx: OcfContext = defaultOcfContext): OcfResult {
+  const set = new Set(orgIds);
+  const known = { recv: 0, pay: 0, innerRecv: 0, innerPay: 0 };
+  const count = { recv: 0, pay: 0, innerRecv: 0, innerPay: 0, unknown: 0 };
+  const unknownDocs: FundDoc[] = [];
+  for (const d of ctx.docs) {
+    if (!set.has(d.orgId) || d.cashFlowClass !== "经营活动" || d.bizDate < from || d.bizDate > to) continue;
+    const v = docCny(d);
+    const cls = counterpartyClass(d.counterpartyCode, ctx);
+    const side = d.direction === "in" ? "recv" : "pay";
+    known[side] += v;
+    count[side] += 1;
+    if (cls === "内部") {
+      const inner = d.direction === "in" ? "innerRecv" : "innerPay";
+      known[inner] += v;
+      count[inner] += 1;
+    } else if (cls === "未识别") {
+      count.unknown += 1;
+      unknownDocs.push(d);
+    }
+  }
+  const incomplete = orgIds.map((id) => unitCoverage(id, from, to, ctx)).filter((c) => !c.complete);
+  const before = incomplete.length ? null : known.recv - known.pay;
+  const adjust = incomplete.length || unknownDocs.length ? null : known.innerPay - known.innerRecv;
+  return {
+    before,
+    adjust,
+    after: before == null || adjust == null ? null : before + adjust,
+    known,
+    count,
+    incomplete,
+    unknownDocs,
+  };
+}
+
+/** 数据不完整、对方未识别时的简短说明。 */
+export function ocfIssue(r: Pick<OcfResult, "incomplete" | "unknownDocs">): string {
+  const parts: string[] = [];
+  if (r.incomplete.length)
+    parts.push(
+      `${r.incomplete
+        .slice(0, 3)
+        .map((c) => orgDisplayName(c.orgId))
+        .join("、")}${r.incomplete.length > 3 ? `等 ${r.incomplete.length} 个单位` : ""}未取得完整数据`,
+    );
+  if (r.unknownDocs.length) parts.push(`${r.unknownDocs.length} 张确认单对方单位未识别`);
+  return parts.join("；");
+}
 
 /** 经营现金流卡片、下钻合计与总览共用：当前筛选范围的抵消后金额。 */
 export function operatingCashFlow(scope: Pick<Scope, "orgId" | "sub" | "asOf">) {
   const period = ocfPeriod(scope.asOf);
-  if (!period || !flowCoverage(period.from, period.to).covered) return { value: null, period };
-  return { value: ocfOf(scopeOrgIds(scope), period.from, period.to).after, period };
+  if (!period) return { value: null, period, issue: "" };
+  const r = ocfOf(scopeOrgIds(scope), period.from, period.to);
+  return { value: r.after, period, issue: ocfIssue(r) };
 }
 
 /**
@@ -555,19 +664,22 @@ export function operatingCashFlow(scope: Pick<Scope, "orgId" | "sub" | "asOf">) 
 export function cashElimination(scope: Scope, focus: string | null) {
   const period = ocfPeriod(scope.asOf);
   const periodLabel = period?.label ?? "未取得完整累计月份";
-  if (!period || !flowCoverage(period.from, period.to).covered)
-    return { period: periodLabel, rows: [] as ElimRow[], covered: false };
+  if (!period) return { period: periodLabel, rows: [] as ElimRow[], covered: false, issue: "" };
   const inScope = new Set(scopeOrgIds(scope));
   const root = focus && inScope.has(focus) && focus !== scope.orgId ? focus : scope.orgId;
   const expand = scope.sub || root !== scope.orgId;
+  const issues: OcfResult[] = [];
   const row = (key: string, orgId: string, label: string, ids: string[], expandable: boolean): ElimRow => {
     const v = ocfOf(ids, period.from, period.to);
+    if (v.incomplete.length || v.unknownDocs.length) issues.push(v);
     return { key, orgId, label, before: v.before, adjust: v.adjust, after: v.after, expandable, layer: false };
   };
+  const issue = () =>
+    ocfIssue({ incomplete: issues.flatMap((v) => v.incomplete), unknownDocs: issues.flatMap((v) => v.unknownDocs) });
   const rows: ElimRow[] = [];
   if (!expand) {
     rows.push(row(root, root, orgDisplayName(root), [root], false));
-    return { period: periodLabel, rows, covered: true };
+    return { period: periodLabel, rows, covered: true, issue: issue() };
   }
   rows.push(row(`${root}-self`, root, `${orgDisplayName(root)}本级`, [root], false));
   for (const c of childrenOf(root)) {
@@ -579,14 +691,25 @@ export function cashElimination(scope: Scope, focus: string | null) {
     key: "TOTAL",
     orgId: null,
     label: "合计",
-    before: sum(rows, (r) => r.before ?? 0),
-    adjust: sum(rows, (r) => r.adjust ?? 0),
-    after: sum(rows, (r) => r.after ?? 0),
+    before: sumOrNull(rows, (r) => r.before),
+    adjust: sumOrNull(rows, (r) => r.adjust),
+    after: sumOrNull(rows, (r) => r.after),
     expandable: false,
     layer: false,
     total: true,
   });
-  return { period: periodLabel, rows, covered: true };
+  return { period: periodLabel, rows, covered: true, issue: issue() };
+}
+
+/** 任一行缺失时合计为 null，不把已知小计当作完整合计。 */
+function sumOrNull<T>(rows: T[], f: (r: T) => number | null): number | null {
+  let t = 0;
+  for (const r of rows) {
+    const v = f(r);
+    if (v == null) return null;
+    t += v;
+  }
+  return t;
 }
 
 /** 下钻“返回上一级”的目标：上一级仍在当前范围内且不是范围根时返回上一级，否则回到顶层。 */

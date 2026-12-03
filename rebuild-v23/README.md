@@ -17,10 +17,12 @@ npm run check          # typecheck + validate + build
 npm run preview        # 组装 preview/（原 v23 静态包 + 本工程两页），本地 http://127.0.0.1:4180/cooec-dashboard/v23/
 npm run e2e            # 页面核对（需 preview 运行中）：总览与资金页数字一致、单据可打开、截至日不取未来数据
 npm run serve:original # 原站 v23 本地服务 http://127.0.0.1:4173/cooec-dashboard/v23/
+npm run ocf:explain -- --org=HQ --sub=1 --asof=2026-11-13   # 经营现金流逐笔复算与核对（含三对内部往来、零值依据）
+npm run overview:cards # 总览投资、国际化、工程三张卡片与原版对照（文字、像素、“查看”跳转；需两个服务都在运行）
 PARITY_EXPECT_DIFF=1 npm run parity -- --out=差异.txt   # 与原站逐行对照（需两个服务都在运行）
 ```
 
-`e2e`、`parity` 需要本机 Chrome（默认 `/usr/local/bin/google-chrome`，可用 `CHROME_PATH` 指定）。
+`e2e`、`parity`、`overview:cards` 需要本机 Chrome（默认 `/usr/local/bin/google-chrome`，可用 `CHROME_PATH` 指定）。
 
 本轮只做本地预览，不发布公网；`out/`、`preview/` 不入库。
 

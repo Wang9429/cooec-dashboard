@@ -3,7 +3,7 @@
 import { db } from "@/data";
 import type { Transaction } from "@/data/types";
 import { fmt, fmtPct, fmtWan, toWan } from "@/lib/format";
-import { ccyLabel, fundDocOf, isSupplement, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
+import { ccyLabel, counterpartyClass, fundDocOf, isSupplement, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
 import { displayLabel, orgDisplayName } from "@/lib/org";
 import { Empty } from "../ui";
 
@@ -347,6 +347,8 @@ export function DocDetail({ txId }: { txId: string }) {
     [doc.direction === "in" ? "收款账号" : "付款账号", acc?.maskedNo ?? "—"],
     [doc.direction === "in" ? "付款方" : "收款方", doc.counterparty],
     [doc.direction === "in" ? "付款账号" : "收款账号", doc.counterpartyAccount],
+    ["对方单位编码", doc.counterpartyCode ? `${doc.counterpartyCode}（${counterpartyClass(doc.counterpartyCode)}）` : "未填（未识别）"],
+    ["现金流量分类", `${doc.cashFlowClass}${doc.cashFlowClass === "经营活动" ? "（计入经营现金流）" : "（不计入经营现金流）"}`],
     ["币种", ccyLabel(doc.ccy)],
     ["原币金额", fmt(doc.amount, 2)],
     ["折人民币（万元）", wanText(txCny({ amount: doc.amount, ccy: doc.ccy, date: doc.bizDate }))],

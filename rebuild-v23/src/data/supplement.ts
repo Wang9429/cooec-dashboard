@@ -10,6 +10,7 @@ import type {
   DepositQuota,
   FundDoc,
   FxRate,
+  Merchant,
   Org,
   PayableObligation,
   Source,
@@ -18,6 +19,11 @@ import type {
 } from "./types";
 
 export const SUP_BATCH = "SYN-2026H2-FUNDS";
+
+const DOC_SOURCE = "SRC-SUP-DOC";
+/** 确认单台账覆盖期间：2026-01-01 起至 2026-11-13；此前的流水没有确认单。 */
+export const DOC_LEDGER_FROM = "2026-01-01";
+export const DOC_LEDGER_TO = "2026-11-13";
 
 const SNAP_DATES = [
   "2025-12-31",
@@ -342,6 +348,9 @@ export function orgLabel(id: string): string {
   return name.startsWith("下属三级单位") ? name : name.startsWith("下属单位") ? `所属单位${name.slice(4)}` : name;
 }
 
+/** 内部往来流水对应的对方管理组织（来自往来定义，不按名称识别）。 */
+export const internalPartnerOrg = new Map<string, string>();
+
 function buildInternalTx(): Transaction[] {
   return internalPairs.flatMap((p, i) => {
     const payer = accountById.get(p.payer)!;
@@ -356,10 +365,13 @@ function buildInternalTx(): Transaction[] {
       src: `SRC-TX-${p.date.slice(0, 7)}`,
       syn: SUP_BATCH,
     };
+    const no = String(i + 1).padStart(2, "0");
+    internalPartnerOrg.set(`TX-SI-${no}-P`, payee.orgId);
+    internalPartnerOrg.set(`TX-SI-${no}-R`, payer.orgId);
     return [
       {
         ...base,
-        id: `TX-SI-${String(i + 1).padStart(2, "0")}-P`,
+        id: `TX-SI-${no}-P`,
         accountId: p.payer,
         direction: "out" as const,
         counterparty: orgLabel(payee.orgId),
@@ -367,7 +379,7 @@ function buildInternalTx(): Transaction[] {
       },
       {
         ...base,
-        id: `TX-SI-${String(i + 1).padStart(2, "0")}-R`,
+        id: `TX-SI-${no}-R`,
         accountId: p.payee,
         direction: "in" as const,
         counterparty: orgLabel(payer.orgId),
@@ -383,16 +395,20 @@ export const supplementTransactions: Transaction[] = [...buildMonthlyTx(), ...bu
 
 export const supplementSources: Record<string, Source> = Object.fromEntries(
   [
-    ...SUP_MONTHS.map((m) => supSource(`SRC-TX-${m}`, "财务云收付交易（合成补充）", monthEnd(m))),
+    ...SUP_MONTHS.map((m) => ({
+      ...supSource(`SRC-TX-${m}`, "财务云收付交易（合成补充，仅经营类）", monthEnd(m)),
+      coverage: "经营类" as const,
+    })),
     supSource("SRC-SUP-QUOTA", "金融服务框架协议台账（合成）", "2026-11-13"),
     supSource("SRC-SUP-PAYABLE", "应付台账（合成补充）", "2026-11-13"),
-    supSource("SRC-SUP-DOC", "收付款确认单（合成）", "2026-11-13"),
+    { ...supSource(DOC_SOURCE, "收付款确认单（合成）", DOC_LEDGER_TO), from: DOC_LEDGER_FROM },
     ...supplementBalances.map((b) => supSource(b.src, "账户余额快照（合成补充）", b.date)),
   ].map((s) => [s.id, s]),
 );
 
 /* ---------------- 5. 收款确认单 / 付款确认单 ---------------- */
 
+/** 现金流量分类取自确认单；按业务类别给合成样本赋值。只有“经营活动”计入经营现金流。 */
 const CATEGORY_CLASS: Record<string, CashFlowClass> = {
   工程款收款: "经营活动",
   采购及分包付款: "经营活动",
@@ -402,13 +418,10 @@ const CATEGORY_CLASS: Record<string, CashFlowClass> = {
   经营付款: "经营活动",
   投资项目付款: "投资活动",
   产权转让价款: "投资活动",
+  借款提款: "筹资活动",
+  偿还借款本金: "筹资活动",
+  内部资金划转: "不计现金流量",
 };
-
-/** 按名称在海工全部管理组织中识别内部单位；识别不到即为外部单位。 */
-export function resolveInternalOrg(name: string, orgs: Org[]): string | null {
-  for (const o of orgs) if (o.name === name || orgLabel(o.id) === name) return o.id;
-  return null;
-}
 
 function maskedFor(name: string): string {
   return `**** ${String(hash(name) % 10000).padStart(4, "0")}`;
@@ -419,29 +432,37 @@ function mainAccountOf(orgId: string, accounts: Account[]): Account | undefined 
     accounts.find((a) => a.orgId === orgId && a.kind === "bank");
 }
 
+/** 客商主数据（合成）：确认单上外部对方单位的编码表。 */
+export function buildMerchants(transactions: Transaction[]): Merchant[] {
+  const names = new Set<string>();
+  for (const t of transactions)
+    if (t.date >= DOC_LEDGER_FROM && !t.internal && !internalPartnerOrg.has(t.id)) names.add(t.counterparty);
+  return [...names].sort().map((name) => ({ code: `KS-${String(hash(name) % 1_000_000).padStart(6, "0")}`, name, syn: SUP_BATCH }));
+}
+
 /**
- * 2026年起的经营、投资类收付流水各对应一张确认单，按 txId 关联。
- * 内部资金划转和借款提款、偿还借款本金不生成确认单，页面显示“未关联单据”。
+ * 确认单台账覆盖期内，每笔成功的收付流水对应一张确认单，按 txId 关联；不按业务类别屏蔽。
+ * 对方单位编码：内部往来取往来定义中的管理组织编码，其余取客商主数据编码，内部资金划转不填。
  */
-export function buildFundDocs(transactions: Transaction[], accounts: Account[], orgs: Org[]): FundDoc[] {
+export function buildFundDocs(transactions: Transaction[], accounts: Account[], merchants: Merchant[]): FundDoc[] {
   const accById = new Map(accounts.map((a) => [a.id, a]));
+  const merchantCode = new Map(merchants.map((m) => [m.name, m.code]));
   const seqByDay = new Map<string, number>();
   const docs: FundDoc[] = [];
   const sorted = [...transactions].sort((a, b) =>
     a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1,
   );
   for (const t of sorted) {
-    if (t.date < "2026-01-01" || t.status !== "success" || t.internal) continue;
-    const cls = CATEGORY_CLASS[t.category];
-    if (!cls) continue;
+    if (t.date < DOC_LEDGER_FROM || t.date > DOC_LEDGER_TO || t.status !== "success") continue;
     const acc = accById.get(t.accountId);
     if (!acc) continue;
     const kind = t.direction === "in" ? "收款确认单" : "付款确认单";
     const dayKey = `${kind}|${t.date}`;
     const seq = (seqByDay.get(dayKey) ?? 0) + 1;
     seqByDay.set(dayKey, seq);
-    const cpOrg = resolveInternalOrg(t.counterparty, orgs);
-    const cpAcc = cpOrg ? mainAccountOf(cpOrg, accounts) : undefined;
+    const partner = internalPartnerOrg.get(t.id) ?? null;
+    const code = partner ?? (t.internal ? null : (merchantCode.get(t.counterparty) ?? null));
+    const cpAcc = partner ? mainAccountOf(partner, accounts) : undefined;
     docs.push({
       id: `DOC-${t.id}`,
       no: `${t.direction === "in" ? "SK" : "FK"}-${t.date.replaceAll("-", "")}-${String(seq).padStart(3, "0")}`,
@@ -452,13 +473,13 @@ export function buildFundDocs(transactions: Transaction[], accounts: Account[], 
       accountId: acc.id,
       counterparty: t.counterparty,
       counterpartyAccount: cpAcc ? cpAcc.maskedNo : maskedFor(t.counterparty),
-      counterpartyOrgId: cpOrg,
+      counterpartyCode: code,
       ccy: t.ccy,
       amount: t.amount,
-      cashFlowClass: cls,
+      cashFlowClass: t.internal ? "不计现金流量" : (CATEGORY_CLASS[t.category] ?? "未分类"),
       summary: t.memo || t.category,
       txId: t.id,
-      src: "SRC-SUP-DOC",
+      src: DOC_SOURCE,
       syn: SUP_BATCH,
     });
   }

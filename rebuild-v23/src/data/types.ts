@@ -16,6 +16,12 @@ export interface Source {
   version?: string;
   publishDate?: string;
   batch?: string;
+  /** 覆盖起始日；为空时按单月来源处理。 */
+  from?: string;
+  /** 覆盖的管理组织；为空表示海工全部单位。 */
+  orgIds?: string[];
+  /** 覆盖的业务范围；“经营类”表示只含经营类收付。 */
+  coverage?: "全部" | "经营类";
 }
 
 export interface Report {
@@ -349,7 +355,14 @@ export interface SupplierMaster {
   syn: string;
 }
 
-export type CashFlowClass = "经营活动" | "投资活动" | "筹资活动";
+export type CashFlowClass = "经营活动" | "投资活动" | "筹资活动" | "不计现金流量" | "未分类";
+
+/** 客商主数据（合成）：外部单位编码。 */
+export interface Merchant {
+  code: string;
+  name: string;
+  syn: string;
+}
 
 /** 收款确认单 / 付款确认单（合成）。 */
 export interface FundDoc {
@@ -362,8 +375,8 @@ export interface FundDoc {
   accountId: string;
   counterparty: string;
   counterpartyAccount: string;
-  /** 对方为海工内部单位时填管理组织编码；为空表示外部单位。 */
-  counterpartyOrgId: string | null;
+  /** 对方单位编码：海工管理组织编码或客商编码；为空表示单据未填。 */
+  counterpartyCode: string | null;
   ccy: string;
   amount: number;
   cashFlowClass: CashFlowClass;

@@ -76,13 +76,30 @@ async function main() {
     );
   }
 
-  /* 未关联单据：借款类流水 */
+  /* 借款、投资类流水：有确认单即可打开，标明不计入经营现金流 */
+  for (const cat of ["偿还借款本金", "借款提款", "投资项目付款"]) {
+    const tx = db.transactions.find((t) => t.category === cat && t.date >= "2026-01-01" && fundDocOf(t.id))!;
+    const acc = db.accounts.find((a) => a.id === tx.accountId)!;
+    await open(page, `/funds/?org=HQ&sub=1&asof=${tx.date}&ftab=flow&fspan=day&fflow=self:${acc.orgId}&ftx=${acc.id}`);
+    await page.$(`tr[data-tx="${tx.id}"] [data-testid="fund-tx-doc"]`).then((b) => b?.click());
+    await page.waitForSelector('[data-testid="fund-doc"]', { timeout: 3000 }).catch(() => null);
+    const doc = await page.$eval('[data-testid="fund-doc"]', (el) => (el as HTMLElement).innerText.replace(/\s+/g, " ")).catch(() => "");
+    check(
+      `单据 · ${cat}流水 ${tx.id} 可打开确认单，标明不计入经营现金流`,
+      doc.includes(fundDocOf(tx.id)!.no) && doc.includes("不计入经营现金流"),
+      doc.match(/现金流量分类 \S+/)?.[0] ?? doc.slice(0, 80),
+    );
+  }
+
+  /* 确认单台账起点之前的流水：未关联单据 */
   {
-    const tx = db.transactions.find((t) => t.category === "偿还借款本金" && t.date === "2026-06-30")!;
+    const tx = db.transactions.find(
+      (t) => t.date < "2026-01-01" && !t.internal && t.status === "success" && db.sources[`SRC-TX-${t.date.slice(0, 7)}`],
+    )!;
     const acc = db.accounts.find((a) => a.id === tx.accountId)!;
     await open(page, `/funds/?org=HQ&sub=1&asof=${tx.date}&ftab=flow&fspan=day&fflow=self:${acc.orgId}&ftx=${acc.id}`);
     const nodoc = await page.$(`tr[data-tx="${tx.id}"] [data-testid="fund-tx-nodoc"]`);
-    check(`单据 · 偿还借款本金流水 ${tx.id} 显示“未关联单据”`, !!nodoc);
+    check(`单据 · ${tx.date} 的流水 ${tx.id}（确认单台账 2026-01-01 起）显示“未关联单据”`, !!nodoc && !fundDocOf(tx.id));
   }
 
   /* 经营现金流下钻：查看下级、返回上一级 */

@@ -10,6 +10,8 @@
     "validate": "tsx scripts/validate.ts",
     "parity": "tsx scripts/parity.ts",
     "e2e": "tsx scripts/e2e.ts",
+    "overview:cards": "tsx scripts/overview-cards.ts",
+    "ocf:explain": "tsx scripts/ocf-explain.ts",
     "check": "npm run typecheck && npm run validate && npm run build",
     "preview": "node scripts/assemble-preview.mjs && node scripts/serve-preview.mjs preview 4180",
     "serve:original": "node scripts/serve-preview.mjs .. 4173",
@@ -30,6 +32,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "puppeteer-core": "24.43.1",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3"

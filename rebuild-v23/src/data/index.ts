@@ -1,6 +1,7 @@
 import { seed } from "./seed";
 import {
   buildFundDocs,
+  buildMerchants,
   depositQuotas,
   supplementAccountLists,
   supplementBalances,
@@ -32,6 +33,7 @@ export function dedupAccounts(lists: Account[][]): { accounts: Account[]; duplic
 
 const merged = dedupAccounts([seed.accounts, ...supplementAccountLists.map((l) => l.accounts)]);
 const transactions = [...seed.transactions, ...supplementTransactions];
+const merchants = buildMerchants(transactions);
 
 export const db = {
   meta: seed.meta,
@@ -53,7 +55,8 @@ export const db = {
   sources: { ...seed.sources, ...supplementSources },
   depositQuotas,
   supplierMaster,
-  fundDocs: buildFundDocs(transactions, merged.accounts, seed.orgs),
+  merchants,
+  fundDocs: buildFundDocs(transactions, merged.accounts, merchants),
   invProjects: seed.invProjects,
   invStages: seed.invStages,
   invPlans: seed.invPlans,

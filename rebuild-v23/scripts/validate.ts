@@ -11,6 +11,8 @@ import {
   bucketKey,
   cashElimination,
   ccyLabel,
+  counterpartyClass,
+  defaultOcfContext,
   concentration,
   concentrationOf,
   distribution,
@@ -24,6 +26,8 @@ import {
   overdueSummary,
   payableCoverage,
   txCny,
+  unitCoverage,
+  type OcfContext,
 } from "@/lib/funds";
 import { childrenOf, scopeOrgIds, subtree, type Scope } from "@/lib/org";
 
@@ -59,7 +63,7 @@ for (const [label, s] of SCOPES) {
     `卡片 ${wan(card)}，下钻合计 ${wan(total?.after ?? body[0]?.after)}，各行之和 ${wan(rowSum)} 万元`,
   );
   const p = ocfPeriod(s.asOf)!;
-  const leafSum = scopeOrgIds(s).reduce((t, id) => t + ocfOf([id], p.from, p.to).after, 0);
+  const leafSum = scopeOrgIds(s).reduce((t, id) => t + (ocfOf([id], p.from, p.to).after ?? NaN), 0);
   check(`经营现金流 · ${label} · 逐单位本级加总 = 合计（不重复）`, near(leafSum, card), `逐单位加总 ${wan(leafSum)} 万元`);
   for (const r of body.filter((x) => x.expandable && x.orgId)) {
     const sub = cashElimination(s, r.orgId);
@@ -92,28 +96,132 @@ for (const [label, s] of SCOPES) {
   const amt = txCny(inner);
   check(
     "方向 · 内部付款（总部付所属单位A 100万元）：付款方抵消前 −100，调整 +100",
-    innerDoc.counterpartyOrgId === "ORG-A" && near(hqDay.innerPay, amt) && near(hqDay.adjust, amt),
+    innerDoc.counterpartyCode === "ORG-A" && near(hqDay.known.innerPay, amt) && near(hqDay.adjust, amt),
     `总部当日：抵消前 ${wan(hqDay.before)}，调整 ${wan(hqDay.adjust)}，抵消后 ${wan(hqDay.after)} 万元`,
   );
   check(
     "方向 · 内部收款方（所属单位A）：调整 −100；仅看所属单位A时总部虽不在范围内仍按内部抵消",
-    near(aDay.innerRecv, amt) && near(aDay.adjust, -amt),
+    near(aDay.known.innerRecv, amt) && near(aDay.adjust, -amt),
     `所属单位A当日：抵消前 ${wan(aDay.before)}，调整 ${wan(aDay.adjust)}，抵消后 ${wan(aDay.after)} 万元`,
   );
-  const ext = db.fundDocs.find((d) => d.direction === "out" && d.cashFlowClass === "经营活动" && d.counterpartyOrgId == null && d.bizDate >= "2026-01-01")!;
+  const ext = db.fundDocs.find(
+    (d) => d.direction === "out" && d.cashFlowClass === "经营活动" && counterpartyClass(d.counterpartyCode) === "外部",
+  )!;
   const extOnly = ocfOf([ext.orgId], ext.bizDate, ext.bizDate);
   const extTx = db.transactions.find((t) => t.id === ext.txId)!;
-  const sameDayInner = db.fundDocs.some((d) => d.orgId === ext.orgId && d.bizDate === ext.bizDate && d.counterpartyOrgId != null);
+  const sameDayInner = db.fundDocs.some(
+    (d) => d.orgId === ext.orgId && d.bizDate === ext.bizDate && counterpartyClass(d.counterpartyCode) === "内部",
+  );
   check(
-    `方向 · 外部付款（${ext.no}，付 ${ext.counterparty}）：减少抵消前与抵消后，调整为 0`,
-    !sameDayInner && extOnly.adjust === 0 && extOnly.pay >= txCny(extTx) - 0.005 && extOnly.after === extOnly.before,
-    `当日：经营付款 ${wan(extOnly.pay)}，调整 ${wan(extOnly.adjust)} 万元`,
+    `方向 · 外部付款（${ext.no}，付 ${ext.counterparty}，客商编码 ${ext.counterpartyCode}）：减少抵消前与抵消后，调整为 0`,
+    !sameDayInner && extOnly.adjust === 0 && extOnly.known.pay >= txCny(extTx) - 0.005 && extOnly.after === extOnly.before,
+    `当日：经营付款 ${wan(extOnly.known.pay)}，调整 ${wan(extOnly.adjust)} 万元`,
   );
   const named = db.transactions.filter((t) => /合成·下属单位/.test(t.counterparty));
   check(
-    "方向 · 名称中含单位名的外部施工单位不按名称猜测为内部",
-    named.length > 0 && named.every((t) => fundDocOf(t.id)?.counterpartyOrgId == null),
+    "方向 · 名称中含单位名的外部施工单位按客商编码判为外部，不按名称猜测",
+    named.length > 0 && named.every((t) => counterpartyClass(fundDocOf(t.id)?.counterpartyCode ?? null) === "外部"),
     `${named.length} 笔`,
+  );
+}
+
+/* ---------- 2. 三对内部往来独立核对（同一累计期、两端均在总部范围） ---------- */
+{
+  const p = ocfPeriod(DATE)!;
+  const pairs = db.fundDocs.filter((d) => d.txId?.startsWith("TX-SI-"));
+  const inPeriod = pairs.every((d) => d.bizDate >= p.from && d.bizDate <= p.to);
+  const hq = ocfOf(scopeOrgIds(scope("HQ", true)), p.from, p.to);
+  check(
+    "内部往来 · 三对（100、45、28 万元）同在 1—10 月累计期，两端都在总部范围：内部收款、内部付款各 173 万元，净调整 0",
+    pairs.length === 6 && inPeriod && near(hq.known.innerRecv, 1_730_000) && near(hq.known.innerPay, 1_730_000) && hq.adjust === 0,
+    `内部收款 ${wan(hq.known.innerRecv)}（${hq.count.innerRecv} 张），内部付款 ${wan(hq.known.innerPay)}（${hq.count.innerPay} 张），调整 ${wan(hq.adjust)} 万元`,
+  );
+  const a = ocfOf(scopeOrgIds(scope("ORG-A", true)), p.from, p.to);
+  check(
+    "内部往来 · 单看所属单位A（含下级）：总部付给 A 的 100 万元体现为 −100 万元调整",
+    near(a.known.innerRecv, 1_000_000) && a.known.innerPay === 0 && near(a.adjust, -1_000_000),
+    `调整 ${wan(a.adjust)} 万元`,
+  );
+}
+
+/* ---------- 2. 确实为零与未取得数据 ---------- */
+{
+  const p = ocfPeriod(DATE)!;
+  const g = unitCoverage("ORG-G", p.from, p.to);
+  const gr = ocfOf(["ORG-G"], p.from, p.to);
+  check(
+    "零值依据 · 所属单位G：1—10 月流水与确认单台账均已取得、每笔流水都有确认单、经营确认单 0 张，才显示 0",
+    g.complete && gr.count.recv + gr.count.pay === 0 && gr.after === 0,
+    `缺月 ${g.missingMonths.length}，台账缺口 ${g.ledgerGap}，无单据流水 ${g.unlinked.length}`,
+  );
+  const without = (id: string): OcfContext => ({
+    ...defaultOcfContext,
+    sources: Object.fromEntries(Object.entries(db.sources).filter(([k]) => k !== id)),
+  });
+  const hqIds = scopeOrgIds(scope("HQ", true));
+  const miss = without("SRC-TX-2026-08");
+  const gMiss = ocfOf(["ORG-G"], p.from, p.to, miss);
+  const hqMiss = ocfOf(hqIds, p.from, p.to, miss);
+  check(
+    "未取得 · 模拟 8 月流水未取得：所属单位G 显示“—”而非 0；总部合计显示“—”，不把已知 9 个月小计当作累计",
+    gMiss.after == null && hqMiss.after == null && hqMiss.before == null && hqMiss.known.recv > 0,
+    `已知小计 ${wan(hqMiss.known.recv - hqMiss.known.pay)} 万元（不展示）`,
+  );
+  const partial: OcfContext = {
+    ...defaultOcfContext,
+    sources: { ...db.sources, "SRC-TX-2026-09": { ...db.sources["SRC-TX-2026-09"], orgIds: hqIds.filter((x) => x !== "ORG-G") } },
+  };
+  const gPart = ocfOf(["ORG-G"], p.from, p.to, partial);
+  const aPart = ocfOf(["ORG-A"], p.from, p.to, partial);
+  const hqPart = cashElimination(scope("HQ", true), null);
+  check(
+    "未取得 · 模拟 9 月来源未覆盖所属单位G：仅G为“—”，其他单位照常",
+    gPart.after == null && gPart.incomplete[0]?.missingMonths.includes("2026-09") && aPart.after != null && hqPart.rows.length > 0,
+  );
+  const ledger: OcfContext = {
+    ...defaultOcfContext,
+    sources: { ...db.sources, "SRC-SUP-DOC": { ...db.sources["SRC-SUP-DOC"], bizDate: "2026-09-30" } },
+  };
+  check("未取得 · 模拟确认单台账只到 9 月末：1—10 月累计显示“—”", ocfOf(hqIds, p.from, p.to, ledger).after == null);
+  const late: OcfContext = {
+    ...defaultOcfContext,
+    sources: { ...db.sources, "SRC-SUP-DOC": { ...db.sources["SRC-SUP-DOC"], from: "2026-02-01" } },
+  };
+  check("未取得 · 模拟确认单台账从 2 月起：1 月无单据不当作 0，1—10 月累计显示“—”", ocfOf(hqIds, p.from, p.to, late).after == null);
+  const unlinkedTx = db.transactions.find((t) => t.id === "TX-SI-02-P")!;
+  const dropSlip: OcfContext = { ...defaultOcfContext, docs: db.fundDocs.filter((d) => d.txId !== unlinkedTx.id) };
+  const bDrop = ocfOf(["ORG-B"], p.from, p.to, dropSlip);
+  check(
+    "未取得 · 模拟一笔流水缺确认单：该单位显示“—”",
+    bDrop.after == null && bDrop.incomplete[0]?.unlinked.includes(unlinkedTx.id),
+  );
+}
+
+/* ---------- 2. 对方单位编码缺失或未匹配：不按外部处理 ---------- */
+{
+  const p = ocfPeriod(DATE)!;
+  const target = fundDocOf("TX-SI-01-P")!;
+  for (const [label, code] of [
+    ["编码缺失", null],
+    ["编码未匹配", "KS-999999"],
+  ] as const) {
+    const ctx: OcfContext = {
+      ...defaultOcfContext,
+      docs: db.fundDocs.map((d) => (d.id === target.id ? { ...d, counterpartyCode: code } : d)),
+    };
+    const hq = ocfOf(["HQ"], p.from, p.to, ctx);
+    const base = ocfOf(["HQ"], p.from, p.to);
+    check(
+      `对方单位 · ${label}：判为“未识别”，调整与抵消后显示“—”，不计为外部`,
+      counterpartyClass(code, ctx) === "未识别" && hq.adjust == null && hq.after == null && near(hq.before, base.before) && hq.count.unknown === 1,
+      `抵消前仍为 ${wan(hq.before)} 万元`,
+    );
+  }
+  const ops = db.fundDocs.filter((d) => d.cashFlowClass === "经营活动");
+  check(
+    "对方单位 · 现有经营确认单均能按编码判定（内部或外部），未识别 0 张",
+    ops.every((d) => counterpartyClass(d.counterpartyCode) !== "未识别"),
+    `内部 ${ops.filter((d) => counterpartyClass(d.counterpartyCode) === "内部").length} 张`,
   );
 }
 
@@ -133,9 +241,23 @@ for (const [label, s] of SCOPES) {
     p.kind === "付款确认单" && p.amount === payTx.amount && p.accountId === payTx.accountId,
     `${p.no} ${ccyLabel(p.ccy)} ${p.amount}`,
   );
-  const transfer = db.transactions.find((t) => t.internal)!;
-  const loan = db.transactions.find((t) => t.category === "借款提款")!;
-  check("单据 · 内部资金划转、借款提款无单据，显示“未关联单据”", !fundDocOf(transfer.id) && !fundDocOf(loan.id));
+  for (const cat of ["借款提款", "偿还借款本金", "投资项目付款"]) {
+    const t = db.transactions.find((x) => x.category === cat && x.date >= "2026-01-01")!;
+    const d = fundDocOf(t.id);
+    check(
+      `单据 · ${cat}流水 ${t.id} 有关联确认单即可打开，但不计入经营现金流`,
+      !!d && d.cashFlowClass !== "经营活动",
+      d ? `${d.no}，${d.cashFlowClass}` : "未关联",
+    );
+  }
+  const in2026 = db.transactions.filter((t) => t.status === "success" && t.date >= "2026-01-01" && t.date <= "2026-11-13");
+  check(
+    "单据 · 不按业务类别屏蔽：台账期内每笔成功流水都有确认单",
+    in2026.every((t) => !!fundDocOf(t.id)),
+    `${in2026.length} 笔`,
+  );
+  const old = db.transactions.find((t) => t.date < "2026-01-01")!;
+  check("单据 · 确认单台账起点（2026-01-01）之前的流水显示“未关联单据”", !fundDocOf(old.id), `${old.id} ${old.date}`);
   const ids = db.fundDocs.map((d) => d.txId);
   check(
     "单据 · 只按流水编号关联（每张单据一个流水编号，无重复，无按金额匹配）",

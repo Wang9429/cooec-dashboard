@@ -327,7 +327,8 @@ export function FundsPage() {
   });
 
   const range = flowSpan(scope.asOf, span);
-  const flowCovered = flowCoverage(range.from, range.to).covered;
+  const flowCov = flowCoverage(range.from, range.to);
+  const flowCovered = flowCov.covered;
   const flowOrgs = useMemo(() => {
     if (!fflow) return [...inScope];
     const [mode, id] = fflow.split(":");
@@ -527,8 +528,9 @@ export function FundsPage() {
               unit="万元"
               onClick={() => ocf.period && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
             />
-            <p className="mt-1 text-[12px] text-[#6a7891]" data-testid="fund-ocf-basis">
+            <p className="mt-1 text-[12px] text-[#6a7891]" data-testid="fund-ocf-basis" title={ocf.issue || undefined}>
               {OCF_BASIS}
+              {ocf.issue ? " · 数据不完整" : ""}
             </p>
           </div>
         </div>
@@ -747,6 +749,7 @@ export function FundsPage() {
               <div data-testid="fund-flow">
                 <p className="mb-1 text-xs text-[#5b6b85]">
                   银行资金流水 · 收款 {wanText(flowSum("in"))} 万元 · 付款 {wanText(flowSum("out"))} 万元 · 内部划转不计入收付款
+                  {flowCov.opsOnly.length ? ` · ${flowCov.opsOnly.map((m) => `${Number(m.slice(5))}月`).join("、")}为合成补充，仅含经营类收付` : ""}
                 </p>
                 {(fflow || ftx) && (
                   <button
@@ -876,6 +879,7 @@ export function FundsPage() {
             rows={elim.rows}
             head={`${OCF_BASIS} · ${elim.period} · 金额单位：万元${ffocus ? ` · 当前：${orgDisplayName(ffocus)}` : ""}`}
             onOpen={(id) => patch({ ffocus: id })}
+            note={elim.issue ? `${elim.issue}，相关行与合计显示“—”。` : undefined}
             empty={elim.covered ? undefined : "未取得该期间资金单据"}
           />
         )}
