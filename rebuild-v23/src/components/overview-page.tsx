@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, LayoutGrid } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { fmt, fmtWan, toWan } from "@/lib/format";
 import {
@@ -9,27 +9,13 @@ import {
   distribution,
   operatingCashFlow,
   accountRows,
-  missingDueText,
   overdueRows,
   overdueSummary,
   payableCoverage,
   reportMetric,
   type ReportMetric,
 } from "@/lib/funds";
-import {
-  intlAward,
-  intlAwardMonth,
-  intlOrgSet,
-  intlRevenue,
-  intlRevenueMonth,
-  pmContractDataDate,
-  pmContracts,
-  pmInvoiceDataDate,
-  pmInvoiceProgress,
-  pmProjectsOf,
-  pmStatusDate,
-  pmStatusKnown,
-} from "@/lib/intl-eng";
+import { intlAward, intlAwardMonth, intlOrgSet, intlRevenue, intlRevenueMonth } from "@/lib/intl-eng";
 import {
   investmentCompletion,
   investmentDataDate,
@@ -39,37 +25,39 @@ import {
   ratio,
 } from "@/lib/investment";
 import type { Metric } from "@/lib/metric";
-import { monthEnd, reportScope, reportWindow, scopeOrgIds, scopeParams, windowComplete, windowLabel } from "@/lib/org";
+import { monthEnd, reportScope, scopeOrgIds, scopeParams } from "@/lib/org";
+import { investorMix } from "@/lib/property";
 import { useScope } from "@/lib/scope";
 import { NavLink } from "./app-shell";
+import { InvestorDonut } from "./investor-donut";
 
 const OV_CSS = `
 .ov-page {
-  --ov-title: 16px; --ov-hero: 34px; --ov-rate: 28px; --ov-aux: 18px; --ov-foot: 16px;
+  --ov-title: 16px; --ov-hero: 34px; --ov-rate: 28px; --ov-aux: 18px;
   --ov-label: 13px; --ov-meta: 12px; --ov-unit: 13px; --ov-tick: 11px; --ov-bar-label: 12px;
   --ov-ring: 112px; --ov-bar: 14px; --ov-vbar: 40px; --ov-strip: 64px; --ov-icon: 36px;
-  --ov-prog: 16px; --ov-eng-num: 32px; --ov-eng-pct: 30px; --ov-pad-x: 16px; --ov-pad-y: 10px;
-  --ov-body: 10px; --ov-eng-top: 24px; --ov-eng-gap: 24px; --ov-metric-gap: 18px;
-  --ov-rate-gap: 18px; --ov-bar-gap: 14px; --ov-fund-gap: 8px; --ov-cat: 36px; --ov-head: 28px;
+  --ov-pad-x: 16px; --ov-pad-y: 10px;
+  --ov-body: 10px; --ov-metric-gap: 18px;
+  --ov-rate-gap: 18px; --ov-bar-gap: 14px; --ov-cat: 36px; --ov-head: 28px;
 }
 @media (min-width: 1440px) {
   .ov-page {
-    --ov-title: 17px; --ov-hero: 42px; --ov-rate: 34px; --ov-aux: 24px; --ov-foot: 18px;
+    --ov-title: 17px; --ov-hero: 42px; --ov-rate: 34px; --ov-aux: 24px;
     --ov-label: 14px; --ov-meta: 13px; --ov-unit: 14px; --ov-tick: 12px; --ov-bar-label: 13px;
     --ov-ring: 148px; --ov-bar: 18px; --ov-vbar: 52px; --ov-strip: 76px; --ov-icon: 40px;
-    --ov-prog: 18px; --ov-eng-num: 40px; --ov-eng-pct: 36px; --ov-pad-x: 18px; --ov-pad-y: 14px;
-    --ov-body: 16px; --ov-eng-top: 28px; --ov-eng-gap: 28px; --ov-metric-gap: 22px;
-    --ov-rate-gap: 22px; --ov-bar-gap: 16px; --ov-fund-gap: 10px;
+    --ov-pad-x: 18px; --ov-pad-y: 14px;
+    --ov-body: 16px; --ov-metric-gap: 22px;
+    --ov-rate-gap: 22px; --ov-bar-gap: 16px;
   }
 }
 @media (min-width: 1800px) {
   .ov-page {
-    --ov-title: 19px; --ov-hero: 52px; --ov-rate: 40px; --ov-aux: 28px; --ov-foot: 20px;
+    --ov-title: 19px; --ov-hero: 52px; --ov-rate: 40px; --ov-aux: 28px;
     --ov-label: 15px; --ov-meta: 14px; --ov-unit: 15px; --ov-tick: 13px; --ov-bar-label: 14px;
     --ov-ring: 180px; --ov-bar: 22px; --ov-vbar: 64px; --ov-strip: 84px; --ov-icon: 44px;
-    --ov-prog: 20px; --ov-eng-num: 48px; --ov-eng-pct: 40px; --ov-pad-x: 24px; --ov-pad-y: 16px;
-    --ov-body: 20px; --ov-eng-top: 32px; --ov-eng-gap: 32px; --ov-metric-gap: 28px;
-    --ov-rate-gap: 28px; --ov-bar-gap: 18px; --ov-fund-gap: 16px; --ov-cat: 40px;
+    --ov-pad-x: 24px; --ov-pad-y: 16px;
+    --ov-body: 20px; --ov-metric-gap: 28px;
+    --ov-rate-gap: 28px; --ov-bar-gap: 18px; --ov-cat: 40px;
   }
 }
 `;
@@ -126,7 +114,7 @@ function Card({
   children,
 }: {
   title: string;
-  when: string;
+  when?: string;
   href: string;
   rebuilt: boolean;
   testId: string;
@@ -151,7 +139,7 @@ function Card({
           className="flex items-center gap-3 whitespace-nowrap text-ink-3"
           style={{ fontSize: "var(--ov-meta)" }}
         >
-          <span>{when}</span>
+          {when ? <span>{when}</span> : null}
           <NavLink
             href={href}
             rebuilt={rebuilt}
@@ -380,17 +368,14 @@ export function OverviewPage() {
       color: key === "财务公司" ? "#0EA5A0" : BLUE,
     };
   });
-  const w = reportWindow(scope.asOf);
   const rs = reportScope(scope);
   const profit: ReportMetric | null = rs ? reportMetric("totalProfit", rs) : null;
   const lev: ReportMetric | null = rs ? reportMetric("lev", rs) : null;
   const ocf = operatingCashFlow(scope);
-  const period = w && windowComplete(w) ? windowLabel(w).replace(/累计$/, "") : w ? "未取得完整累计月份" : "未取得";
   const conc = concentration(scope.asOf);
   const cover = payableCoverage(scope.asOf);
   const due = cover.covered ? overdueSummary(overdueRows(scopeOrgIds(scope), scope.asOf), "all") : null;
   const dueText = cover.covered && due ? (due.missingFx > 0 ? "—" : fmtWan(toWan(due.total))) : "—";
-  const dueHint = cover.covered ? missingDueText(due?.missingDue ?? 0) : "逾期未付款未取得所选日台账";
   const wanText = (m: ReportMetric | null) => (m?.value == null ? "—" : fmtWan(m.value));
 
   /* 国际化业务 */
@@ -419,22 +404,8 @@ export function OverviewPage() {
             ? `承揽截至 ${awardEnd}`
             : "未取得";
 
-  /* 工程项目管理 */
-  const pm = pmProjectsOf(orgs);
-  const statusDate = pmStatusDate(pm);
-  const statusKnown = pmStatusKnown(pm, scope.asOf);
-  const building = pm.filter((p) => p.status === "在建").length;
-  const prog = pmInvoiceProgress(pmContracts(orgs, scope.asOf));
-  const progPct = prog.progress == null ? null : Math.round(prog.progress * 1e4) / 100;
-  const dataDates = [pmInvoiceDataDate(), pmContractDataDate()].filter((d): d is string => !!d);
-  const invoiceDate = dataDates.length ? dataDates.sort()[0] : null;
-  const engWhen =
-    statusKnown && statusDate
-      ? invoiceDate && invoiceDate !== statusDate && progPct != null
-        ? `状态截至 ${statusDate} · 开票截至 ${invoiceDate}`
-        : `截至 ${statusDate}`
-      : "未取得该日项目状态";
-  const progFill = progPct == null ? 0 : Math.max(0, Math.min(100, progPct));
+  /* 产权管理 */
+  const mix = investorMix(scope.orgId, scope.asOf);
 
   return (
     <div
@@ -485,13 +456,12 @@ export function OverviewPage() {
 
       <Card
         title="资金管理"
-        when={balMissing ? "未取得所选日余额" : `余额日期 ${scope.asOf}`}
         href={link("/funds/")}
         rebuilt
         testId="ov-funds"
       >
-        <div className="flex min-h-0 flex-1 flex-col" style={{ gap: "var(--ov-fund-gap)" }}>
-          <div className="flex items-center gap-4">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex flex-[1.3] items-center gap-4 pb-2">
             <div className="min-w-0 shrink-0" data-testid="ov-fund-bal">
               <Label>资金余额</Label>
               <div className="mt-1">
@@ -502,7 +472,6 @@ export function OverviewPage() {
                   size="var(--ov-hero)"
                 />
               </div>
-              <Meta>折人民币</Meta>
             </div>
             <div className="ml-auto flex items-center gap-4">
               <div className="w-fit space-y-1">
@@ -537,19 +506,16 @@ export function OverviewPage() {
               </div>
             </div>
           </div>
-          <div className="border-t border-track pt-1.5">
-            <div className="text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
-              财务报表期 {period}
-            </div>
-            <div className="mt-1 grid grid-cols-3 gap-3">
+          <div className="flex flex-1 items-center border-t border-track py-2">
+            <div className="grid w-full grid-cols-3 gap-3">
               <div data-testid="ov-fund-profit">
-                <Label>利润总额 · 累计</Label>
+                <Label>利润总额</Label>
                 <div className="mt-1">
                   <Num value={wanText(profit)} unit="万元" color="#162F4D" size="var(--ov-aux)" />
                 </div>
               </div>
               <div data-testid="ov-fund-lev">
-                <Label>资产负债率 · 期末</Label>
+                <Label>资产负债率</Label>
                 <div className="mt-1">
                   <Num
                     value={lev?.value == null ? "—" : fmt(lev.value, 2)}
@@ -560,34 +526,27 @@ export function OverviewPage() {
                 </div>
               </div>
               <div data-testid="ov-fund-ocf">
-                <Label>经营活动现金流净额 · 累计</Label>
+                <Label>经营活动现金流净额</Label>
                 <div className="mt-1">
                   <Num value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))} unit="万元" color="#162F4D" size="var(--ov-aux)" />
                 </div>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 border-t border-track pt-1.5">
-            <div data-testid="ov-fund-conc">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
-                  资金集中度 · 海工整体
-                </span>
-                <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#162F4D" size="var(--ov-foot)" />
+          <div className="flex flex-1 items-center border-t border-track pt-2">
+            <div className="grid w-full grid-cols-3 gap-3">
+              <div data-testid="ov-fund-conc">
+                <Label>资金集中度</Label>
+                <div className="mt-1">
+                  <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#162F4D" size="var(--ov-aux)" />
+                </div>
               </div>
-              <Meta testId="ov-fund-conc-parts">
-                存款 {conc.balance == null ? "—" : fmtWan(toWan(conc.balance))} · 限额{" "}
-                {conc.quota ? fmtWan(toWan(conc.quota.amount)) : "—"} 万元
-              </Meta>
-            </div>
-            <div data-testid="ov-fund-due">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
-                  逾期未付款 · 全部企业
-                </span>
-                <Num value={dueText} unit="万元" color="#162F4D" size="var(--ov-foot)" />
+              <div data-testid="ov-fund-due">
+                <Label>逾期未付款</Label>
+                <div className="mt-1">
+                  <Num value={dueText} unit="万元" color="#162F4D" size="var(--ov-aux)" />
+                </div>
               </div>
-              {dueHint ? <Meta testId="ov-fund-due-hint">{dueHint}</Meta> : null}
             </div>
           </div>
         </div>
@@ -643,74 +602,13 @@ export function OverviewPage() {
         </div>
       </Card>
 
-      <Card
-        title="工程项目管理"
-        when={engWhen}
-        href={link("/engineering-projects/")}
-        rebuilt={false}
-        testId="ov-eng"
-        bodyGap="var(--ov-eng-top)"
-      >
-        <div className="flex min-h-0 flex-col">
-          <div
-            className="flex items-center gap-3 rounded-xl bg-panel px-4"
-            style={{ height: "var(--ov-strip)" }}
-            data-testid="ov-eng-n"
-            data-known={statusKnown ? "1" : "0"}
-            data-count={statusKnown ? String(building) : ""}
-          >
-            <span
-              className="flex items-center justify-center rounded-lg bg-white text-brand"
-              style={{ width: "var(--ov-icon)", height: "var(--ov-icon)" }}
-            >
-              <LayoutGrid className="size-5" aria-hidden />
-            </span>
-            <span className="text-ink" style={{ fontSize: "var(--ov-label)" }}>
-              在建项目数
-            </span>
-            <span className="ml-auto flex items-baseline gap-1 whitespace-nowrap">
-              <span className="num leading-none text-ink" style={{ ...NUM_FONT, fontSize: "var(--ov-eng-num)" }}>
-                {statusKnown ? String(building) : "—"}
-              </span>
-              {statusKnown ? (
-                <span className="text-ink-2" style={{ fontSize: "var(--ov-unit)" }}>
-                  个
-                </span>
-              ) : null}
-            </span>
+      <Card title="产权管理" href={link("/property-rights/")} rebuilt testId="ov-prop">
+        <div className="flex min-h-0 flex-1 flex-col" data-testid="ov-prop-investors">
+          <div className="shrink-0 font-medium text-ink-mid" style={{ fontSize: "var(--ov-label)" }}>
+            出资人构成
           </div>
-          {statusKnown ? null : <Meta>未取得该日项目状态</Meta>}
-          <div style={{ marginTop: "var(--ov-eng-gap)" }} data-testid="ov-eng-prog">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-ink" style={{ fontSize: "var(--ov-label)" }}>
-                收入合同累计开具进度
-              </span>
-              <Num value={progPct == null ? "—" : fmt(progPct, 2)} unit="%" color={BLUE} size="var(--ov-eng-pct)" />
-            </div>
-            <div className="mt-3 overflow-hidden rounded-full bg-track" style={{ height: "var(--ov-prog)" }}>
-              <div className="h-full rounded-full bg-brand" style={{ width: `${progFill}%` }} data-fill={progFill.toFixed(2)} />
-            </div>
-            <div className="relative mt-1.5 h-4 text-ink-3" style={{ fontSize: "var(--ov-tick)" }}>
-              {[0, 25, 50, 75, 100].map((p) => (
-                <span
-                  key={p}
-                  className={`absolute top-0 ${p === 0 ? "left-0" : p === 100 ? "right-0" : "-translate-x-1/2"}`}
-                  style={p === 0 || p === 100 ? undefined : { left: `${p}%` }}
-                >
-                  {p}%
-                </span>
-              ))}
-            </div>
-            <div className="mt-1.5 flex gap-4 text-ink-2" style={{ fontSize: "var(--ov-meta)" }}>
-              <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-brand" />
-                已开具
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-track" />
-                未开具
-              </span>
-            </div>
+          <div className="flex min-h-0 flex-1 py-2">
+            <InvestorDonut mix={mix} variant="overview" testId="ov-prop-investor" />
           </div>
         </div>
       </Card>

@@ -12,7 +12,6 @@ const [W, H] = arg("size", "1440x900").split("x").map(Number);
 const Q = "org=HQ&sub=1&asof=2026-11-13";
 
 const CASES: [string, string, string[]][] = [
-  ["overview-notes", `overview/?${Q}`, ["text=数据说明"]],
   ["investment-kpi-drill", `investment/?${Q}`, ['[data-testid="inv-kpis"] button:nth-child(1)', '[data-testid="inv-metric-tree"] [aria-label="展开"]']],
   ["investment-rate-project", `investment/?${Q}`, ['[data-testid="inv-kpis"] button:nth-child(4)', '[data-testid="inv-subject-body"] tbody tr:nth-child(1)']],
   ["investment-trend-dialog", `investment/?${Q}`, ['[data-testid="inv-mid-trend-open"]', "wait=600"]],
@@ -20,13 +19,13 @@ const CASES: [string, string, string[]][] = [
   ["funds-ocf-sheet", `funds/?${Q}&felim=1`, ["wait=600"]],
   ["funds-flow-tab", `funds/?${Q}&ftab=flow`, []],
   ["funds-due-tab", `funds/?${Q}&ftab=due`, []],
+  ["funds-flow-month", `funds/?${Q}&ftab=flow&fspan=month`, []],
+  ["funds-flow-account-tx", `funds/?${Q}&ftab=flow&fspan=month&fflow=self:HQ&ftx=ACC-HQ-1`, []],
+  ["funds-balance-sheet", `funds/?${Q}&fmetric=balance`, ["wait=600"]],
   ["property-org-select", `property-rights/?${Q}`, ['[data-testid="prop-org"]']],
   ["property-page2", `property-rights/?${Q}`, ["text=下一页"]],
   ["intl-rev-drill", `international-business/?${Q}`, ['[data-testid="intl-rev-open"]']],
   ["intl-cost-view", `international-business/?${Q}`, ['[data-testid="intl-view-cost"]']],
-  ["eng-project-drill", `engineering-projects/?${Q}`, ['[data-testid="eng-project-list"] tbody tr:nth-child(1)', "text=组织团队"]],
-  ["eng-budget-adjust", `engineering-projects/?${Q}&etab=budget`, ['[data-testid^="adjust-"]']],
-  ["eng-contract-batch", `engineering-projects/?${Q}&etab=contract`, ['[data-testid^="batch-"]']],
 ];
 
 async function act(page: Page, step: string) {

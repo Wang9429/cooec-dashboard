@@ -16,7 +16,6 @@ import {
   ccyLabel,
   concentration,
   focusParent,
-  missingDueText,
   operatingCashFlow,
   distribution,
   flowAccounts,
@@ -33,7 +32,7 @@ import {
   type ReportMetric,
   type ReportMetricKey,
 } from "@/lib/funds";
-import { monthEndLabel, monthLabel, orgDisplayName, reportScope, reportWindow, scopeOrgIds, subtree, windowComplete, windowLabel } from "@/lib/org";
+import { orgDisplayName, reportScope, scopeOrgIds, subtree } from "@/lib/org";
 import { usePatchParams, useParam, useScope } from "@/lib/scope";
 import { Sheet } from "../overlays";
 import { Chip, Empty, Segmented } from "../ui";
@@ -140,7 +139,6 @@ function useFitRows(ref: RefObject<HTMLDivElement | null>, total: number, key: s
 function MetricTile({
   testId,
   label,
-  tag,
   value,
   unit,
   tone,
@@ -148,7 +146,6 @@ function MetricTile({
 }: {
   testId: string;
   label: string;
-  tag: string;
   value: string;
   unit?: string;
   tone: string;
@@ -162,10 +159,7 @@ function MetricTile({
       className={`min-w-0 rounded-xl border border-line bg-panel px-2 py-2 text-left shadow-[0_1px_2px_rgba(16,45,80,0.04)] ${FOCUS}`}
       style={{ borderTop: `2px solid ${tone}` }}
     >
-      <span className="flex items-baseline gap-1 text-[13px] leading-4 text-ink-2">
-        <span>{label}</span>
-        <span className="text-[12px] leading-4 text-ink-3">{tag}</span>
-      </span>
+      <span className="block text-[13px] leading-4 text-ink-2">{label}</span>
       <span className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
         <span style={{ ...NUM, color: tone }} className="text-[30px] leading-none">
           {value}
@@ -210,13 +204,8 @@ function SmallMetric({
   );
 }
 
-function CardHead({ title, note }: { title: string; note?: string }) {
-  return (
-    <div className="mb-1 flex items-baseline justify-between gap-2">
-      <h2 className="text-[14px] font-medium text-ink">{title}</h2>
-      {note ? <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{note}</span> : null}
-    </div>
-  );
+function CardHead({ title }: { title: string }) {
+  return <h2 className="mb-1 text-[14px] font-medium text-ink">{title}</h2>;
 }
 
 function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
@@ -351,7 +340,6 @@ export function FundsPage() {
 
   const bal = balanceSummary(scope);
   const conc = concentration(scope.asOf);
-  const w = reportWindow(scope.asOf);
   const rs = reportScope(scope);
   const m = (k: ReportMetricKey, unit: string) => (rs ? reportMetric(k, rs) : noReport(unit));
   const mProfit = m("totalProfit", "万元");
@@ -368,9 +356,6 @@ export function FundsPage() {
   const elim = ocf.period ? cashElimination(scope, ffocus || null) : null;
   const sheetOpen = !!(fmetric || felim === "1");
   const quotaWan = conc.quota ? wanText(conc.quota.amount) : "—";
-  const monthText = w && windowComplete(w) ? windowLabel(w).replace(/累计$/, "") : w ? monthLabel(w.month) : "—";
-  const cumNote = w && windowComplete(w) ? windowLabel(w) : w ? "累计不完整" : "未取得";
-  const endNote = w ? monthEndLabel(w.end) : "未取得";
   const buckets = dist.buckets.filter((b) => b.balance != null);
   const onPick = (k: string) => patch({ fkey: k === pick ? null : k });
   const openMetric = (k: string) => rs && patch({ fmetric: k, felim: null });
@@ -404,29 +389,24 @@ export function FundsPage() {
         data-testid="fund-metrics"
         className="rounded-xl border border-line bg-white px-3 py-3 shadow-card min-[1440px]:px-4"
       >
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-            <span className="h-3.5 w-1 rounded-full bg-brand" />
-            一利五率
-          </h2>
-          <span className="text-[12px] font-normal whitespace-nowrap text-ink-2" data-testid="fund-month">
-            报表期 {monthText}
-          </span>
-        </div>
+        <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <span className="h-3.5 w-1 rounded-full bg-brand" />
+          一利五率
+        </h2>
         <div className="grid grid-cols-2 gap-1.5 min-[1100px]:grid-cols-6">
-          <MetricTile testId="fund-m-profit" tone="#2563EB" tag="累计" label="利润总额" value={metricText(mProfit)} unit="万元" onClick={() => openMetric("totalProfit")} />
-          <MetricTile testId="fund-m-roe" tone="#0E8A84" tag="累计" label="净资产收益率" value={metricText(mRoe)} unit={mRoe.value == null ? undefined : "%"} onClick={() => openMetric("roe")} />
-          <MetricTile testId="fund-m-lev" tone="#3C4FA8" tag="期末" label="资产负债率" value={metricText(mLev)} unit={mLev.value == null ? undefined : "%"} onClick={() => openMetric("lev")} />
-          <MetricTile testId="fund-m-rd" tone="#1C7CA6" tag="累计" label="研发经费投入强度" value={metricText(mRd)} unit={mRd.value == null ? undefined : "%"} onClick={() => openMetric("rd")} />
-          <MetricTile testId="fund-m-labor" tone="#2A6A9A" tag="累计" label="全员劳动生产率" value={metricText(mLabor)} unit={mLabor.value == null ? undefined : "万元/人"} onClick={() => openMetric("labor")} />
-          <MetricTile testId="fund-m-cashrate" tone="#2563EB" tag="累计" label="营业收现率" value={metricText(mCash)} unit={mCash.value == null ? undefined : "%"} onClick={() => openMetric("cashRate")} />
+          <MetricTile testId="fund-m-profit" tone="#2563EB" label="利润总额" value={metricText(mProfit)} unit="万元" onClick={() => openMetric("totalProfit")} />
+          <MetricTile testId="fund-m-roe" tone="#0E8A84" label="净资产收益率" value={metricText(mRoe)} unit={mRoe.value == null ? undefined : "%"} onClick={() => openMetric("roe")} />
+          <MetricTile testId="fund-m-lev" tone="#3C4FA8" label="资产负债率" value={metricText(mLev)} unit={mLev.value == null ? undefined : "%"} onClick={() => openMetric("lev")} />
+          <MetricTile testId="fund-m-rd" tone="#1C7CA6" label="研发经费投入强度" value={metricText(mRd)} unit={mRd.value == null ? undefined : "%"} onClick={() => openMetric("rd")} />
+          <MetricTile testId="fund-m-labor" tone="#2A6A9A" label="全员劳动生产率" value={metricText(mLabor)} unit={mLabor.value == null ? undefined : "万元/人"} onClick={() => openMetric("labor")} />
+          <MetricTile testId="fund-m-cashrate" tone="#2563EB" label="营业收现率" value={metricText(mCash)} unit={mCash.value == null ? undefined : "%"} onClick={() => openMetric("cashRate")} />
         </div>
       </section>
 
       <section className="grid gap-2 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.95fr)]">
         <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(7.5rem,0.8fr)] gap-2">
           <div className={CARD}>
-            <CardHead title="资金概况" note={bal.missing ? "暂无所选日" : scope.asOf} />
+            <CardHead title="资金概况" />
             <button
               type="button"
               data-testid="fund-m-bal"
@@ -463,7 +443,7 @@ export function FundsPage() {
             </div>
           </div>
           <div data-testid="fund-m-conc" className={`${CARD} flex flex-col`}>
-            <CardHead title="资金集中度" note="海工整体" />
+            <CardHead title="资金集中度" />
             <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
               <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
                 {conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
@@ -482,30 +462,30 @@ export function FundsPage() {
             </span>
             <span className="mt-auto block space-y-0.5 pt-2 text-[12px] leading-4 text-ink-2" data-testid="fund-conc-parts">
               <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                财务公司存款 <span className="num text-ink">{wanText(conc.balance)}</span>
+                财务公司存款 <span className="num text-ink">{wanText(conc.balance)}{conc.balance == null ? "" : " 万元"}</span>
               </span>
               <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                存款限额 <span className="num text-ink">{quotaWan}</span>
+                存款限额 <span className="num text-ink">{quotaWan}{conc.quota ? " 万元" : ""}</span>
               </span>
             </span>
           </div>
         </div>
         <div className={CARD}>
-          <CardHead title="经营情况" note={cumNote} />
+          <CardHead title="经营情况" />
           <div className="mt-1 flex flex-col gap-2">
             <SmallMetric testId="fund-m-rev" label="营业收入" value={metricText(mRev)} unit="万元" onClick={() => openMetric("revenue")} />
             <SmallMetric testId="fund-m-op" label="营业利润" value={metricText(mOp)} unit="万元" onClick={() => openMetric("opProfit")} />
           </div>
         </div>
         <div className={CARD}>
-          <CardHead title="资产规模" note={endNote} />
+          <CardHead title="资产规模" />
           <div className="mt-1 flex flex-col gap-2">
             <SmallMetric testId="fund-m-asset" label="资产总额" value={metricText(mAssets)} unit="万元" onClick={() => openMetric("assets")} />
             <SmallMetric testId="fund-m-liab" label="负债总额" value={metricText(mLiab)} unit="万元" onClick={() => openMetric("liab")} />
           </div>
         </div>
         <div className={`${CARD} flex flex-col`}>
-          <CardHead title="经营现金流" note={ocf.period?.label ?? cumNote} />
+          <CardHead title="经营现金流" />
           <button
             type="button"
             data-testid="fund-m-ocf"
@@ -525,7 +505,7 @@ export function FundsPage() {
             </span>
           </button>
           {ocf.issue ? (
-            <p className="mt-auto pt-1 text-[12px] text-ink-2" data-testid="fund-ocf-issue" title={ocf.issue}>
+            <p className="mt-auto pt-1 text-[12px] text-ink-2" data-testid="fund-ocf-issue">
               数据不完整
             </p>
           ) : null}
@@ -554,15 +534,6 @@ export function FundsPage() {
                   { value: "month", label: "当月累计" },
                 ]}
               />
-              {span === "month" ? (
-                <span data-testid="fund-flow-range" className="text-[12px] whitespace-nowrap text-ink-2">
-                  {range.from} 至 {range.to}
-                </span>
-              ) : (
-                <span data-testid="fund-flow-range" className="sr-only">
-                  当日
-                </span>
-              )}
             </div>
           ) : tab === "bank" && noSnapshot ? (
             <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">暂无所选日数据</span>
@@ -621,16 +592,12 @@ export function FundsPage() {
                   </p>
                 )}
               </div>
-              {dist.overseasOnly ? <p className="mt-2 text-xs text-ink-2">图表只含当前范围内境外账户。</p> : null}
             </aside>
             <div ref={listRef} className="min-w-0 px-3 pt-3 pb-2">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
                 <h2 className="text-[15px] font-semibold text-ink">账户清单</h2>
                 <p className="text-xs text-ink-2">
-                  {pick ? `表格已筛选「${pick}」 · ` : ""}
                   {accountCount(sorted)} 个账户 · {sorted.length} 条币种余额记录
-                  {dist.unconverted > 0 ? ` · ${dist.unconverted} 条未折算，未画入图中` : ""}
-                  {sorted.some((r) => r.balance != null && r.balanceCny == null) ? " · 折人民币合计只含已折算记录" : ""}
                 </p>
               </div>
               {sorted.length === 0 ? (
@@ -669,7 +636,7 @@ export function FundsPage() {
                         <th className="px-1.5 py-2 text-left font-medium">账户类型</th>
                         <th className="px-1.5 py-2 text-left font-medium">账户用途</th>
                         <th className="px-1.5 py-2 text-left font-medium">币种</th>
-                        <th className="px-1.5 py-2 text-right leading-tight font-medium" title="原币单位，不折成万元">
+                        <th className="px-1.5 py-2 text-right leading-tight font-medium">
                           <span className="block">原币余额</span>
                           <span className="block font-normal">（原币单位）</span>
                         </th>
@@ -747,8 +714,7 @@ export function FundsPage() {
             {tab === "flow" && (
               <div data-testid="fund-flow">
                 <p className="mb-1 text-xs text-ink-2">
-                  银行资金流水 · 收款 {wanText(flowSum("in"))} 万元 · 付款 {wanText(flowSum("out"))} 万元 · 内部划转不计入收付款
-                  {flowCov.opsOnly.length ? " · 当前期间仅包含经营类收付款" : ""}
+                  收款 {wanText(flowSum("in"))} 万元 · 付款 {wanText(flowSum("out"))} 万元
                 </p>
                 {(fflow || ftx) && (
                   <button
@@ -779,22 +745,19 @@ export function FundsPage() {
               <div data-testid="fund-due">
                 {cover.covered ? (
                   <p className="mb-1 text-xs text-ink-2" data-testid="fund-due-summary">
-                    截至 {scope.asOf} · 逾期未付款 {wanText(due.total)} 万元
-                    {due.missingFx ? ` · ${due.missingFx} 笔未取得折人民币` : ""}
-                    {due.missingDue ? ` · ${missingDueText(due.missingDue)}` : ""}
+                    逾期未付款 {wanText(due.total)} 万元
+                    {due.missingFx ? " · 数据不完整" : ""}
                   </p>
                 ) : (
                   <div className="mb-1 space-y-1 text-xs leading-5 text-ink-2" data-testid="fund-due-coverage">
-                    <p>未取得所选日应付台账。</p>
+                    <p>暂无所选日数据</p>
                     {cover.ledger ? (
                       <button type="button" className="text-brand" onClick={() => patch({ fduehist: showHist ? null : "1" })}>
                         {showHist ? "返回所选日" : `查看台账日 ${cover.ledger}`}
                       </button>
                     ) : null}
                     {showHist ? (
-                      <p>
-                        按台账日 {cover.ledger} 计算：逾期未付款 {wanText(due.total)} 万元。
-                      </p>
+                      <p>逾期未付款 {wanText(due.total)} 万元</p>
                     ) : null}
                   </div>
                 )}
@@ -875,17 +838,17 @@ export function FundsPage() {
             rows={reportMetricRows(fmetric as ReportMetricKey, rs)}
           />
         )}
-        {fmetric !== "balance" && METRIC_KEYS.includes(fmetric as ReportMetricKey) && !rs && <Empty text="未取得截至该日已结束的报表" />}
+        {fmetric !== "balance" && METRIC_KEYS.includes(fmetric as ReportMetricKey) && !rs && <Empty text="暂无数据" />}
         {felim === "1" && elim && (
           <ElimTable
             rows={elim.rows}
-            head={`${elim.period} · 金额单位：万元 · 当前组织：${orgDisplayName(ffocus || scope.orgId)}${ffocus || scope.sub ? "（含下级）" : "（仅本级）"}`}
+            head="金额单位：万元"
             onOpen={(id) => patch({ ffocus: id })}
-            note={elim.issue ? `${elim.issue}，相关行与合计显示“—”。` : undefined}
-            empty={elim.covered ? undefined : "未取得该期间资金单据"}
+            note={elim.issue ? "数据不完整" : undefined}
+            empty={elim.covered ? undefined : "暂无数据"}
           />
         )}
-        {felim === "1" && !elim && <Empty text="未取得完整累计月份" />}
+        {felim === "1" && !elim && <Empty text="数据不完整" />}
       </Sheet>
     </div>
   );

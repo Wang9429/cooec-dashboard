@@ -1,5 +1,5 @@
 /**
- * 综合总览中未改动的三张卡片（投资管理、国际化业务、工程项目管理）与原版对照：
+ * 综合总览中投资管理、国际化业务卡片与原版对照（工程项目管理卡片已下线）：
  * 文字、像素、“查看”链接与点击后的落地页。
  * 前提：原站 4173、预览 4180 均在运行。用法：npm run overview:cards -- [--shots=目录]
  */
@@ -21,7 +21,6 @@ const SCENES = [
 const CARDS = [
   ["投资管理", "ov-invest"],
   ["国际化业务", "ov-intl"],
-  ["工程项目管理", "ov-eng"],
 ] as const;
 const SIZES = [
   [1280, 800],
@@ -98,7 +97,7 @@ async function main() {
     }
   await browser.close();
   console.log(rows.join("\n"));
-  console.log(`\n三张卡片 × 3 场景 × 3 分辨率 = ${SIZES.length * SCENES.length * CARDS.length} 项：一致 ${SIZES.length * SCENES.length * CARDS.length - failed}，不一致 ${failed}`);
+  console.log(`\n两张卡片 × 3 场景 × 3 分辨率 = ${SIZES.length * SCENES.length * CARDS.length} 项：一致 ${SIZES.length * SCENES.length * CARDS.length - failed}，不一致 ${failed}`);
   if (failed) process.exit(1);
 }
 

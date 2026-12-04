@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, ChevronDown, Info, Maximize2, Minimize2, Search } from "lucide-react";
+import { Calendar, ChevronDown, Maximize2, Minimize2, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -10,9 +10,8 @@ import { ancestors, orgDisplayName, scopeParams, type Scope } from "@/lib/org";
 import { orgDepth, propertyOrgs } from "@/lib/property";
 import { DrillProvider } from "@/lib/drill";
 import { useParam, useScope } from "@/lib/scope";
-import { DataNotes } from "./data-notes";
 import { DrillDrawer } from "./drill-drawer";
-import { Modal, OrgSelect } from "./overlays";
+import { OrgSelect } from "./overlays";
 import { Segmented } from "./ui";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -23,7 +22,6 @@ const NAV = [
   { href: "/funds/", label: "资金管理", rebuilt: true },
   { href: "/property-rights/", label: "产权管理", rebuilt: true },
   { href: "/international-business/", label: "国际化业务", rebuilt: true },
-  { href: "/engineering-projects/", label: "工程项目管理", rebuilt: true },
 ];
 
 const isPath = (path: string | null, p: string) => path === p || path === `${p}/`;
@@ -81,7 +79,6 @@ function Header() {
   const sp = useSearchParams();
   const { scope } = useScope();
   const fs = useFullscreen();
-  const [notes, setNotes] = useState(false);
   const href = (p: string) => hrefWithScope(p, sp.toString(), scope);
   return (
     <header className="sticky top-0 z-40 border-b border-nav bg-nav text-white shadow-[0_2px_8px_rgba(16,45,80,0.18)]">
@@ -93,7 +90,7 @@ function Header() {
           </span>
         </Link>
         <nav
-          className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto overflow-y-hidden lg:order-none lg:w-auto lg:flex-1"
+          className="order-3 -mx-1 flex w-full gap-1.5 overflow-x-auto overflow-y-hidden lg:order-none lg:w-auto lg:flex-1"
           aria-label="页面导航"
         >
           {NAV.map((n) => {
@@ -105,7 +102,7 @@ function Header() {
                 rebuilt={n.rebuilt}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-md px-3.5 py-2 text-[1rem] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset focus-visible:outline-none",
+                  "relative rounded-md px-4 py-2 text-[1rem] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset focus-visible:outline-none",
                   active
                     ? "bg-white/10 font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded after:bg-teal"
                     : "text-white/75 hover:bg-white/8 hover:text-white",
@@ -118,13 +115,6 @@ function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-1">
           <button
-            onClick={() => setNotes(true)}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-white/80 hover:bg-white/10 hover:text-white"
-          >
-            <Info className="size-4" />
-            数据说明
-          </button>
-          <button
             onClick={fs.toggle}
             className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-white/80 hover:bg-white/10 hover:text-white"
             aria-label={fs.on ? "退出全屏" : "全屏"}
@@ -134,9 +124,6 @@ function Header() {
           </button>
         </div>
       </div>
-      <Modal open={notes} onOpenChange={setNotes} title="数据说明" className="max-w-xl sm:max-w-xl">
-        <DataNotes />
-      </Modal>
     </header>
   );
 }
@@ -316,10 +303,9 @@ function FilterBar() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const home = path === "/";
+  const home = path === "/" || isPath(path, "/engineering-projects");
   const overview = isPath(path, "/overview");
   const property = !!path?.startsWith("/property-rights");
-  const synthetic = overview || isPath(path, "/funds");
   return (
     <DrillProvider>
     <div className={`flex min-h-screen flex-col bg-page ${overview || property ? "h-dvh" : ""}`}>
@@ -330,15 +316,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-      {!property && (
-        <footer className="border-t border-line bg-white/70">
-          <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-ink-2 lg:px-6">
-            {home && <span>合成示例 · V2.3.0 · 批次 {db.meta.batch} · 未接入真实业务系统</span>}
-            <span>只读展示 · 金额单位：万元（另注明者除外）</span>
-            {synthetic ? <span data-testid="footer-synthetic">合成数据</span> : null}
-          </div>
-        </footer>
-      )}
     </div>
     <DrillDrawer />
     </DrillProvider>

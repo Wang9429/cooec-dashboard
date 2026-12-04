@@ -95,20 +95,15 @@ export function BalanceUnits({
 export function MetricRows({
   metric,
   rows,
-  caption,
 }: {
   metric: ReportMetric;
   rows: { id: string; label: string; metric: ReportMetric }[];
-  caption?: string;
 }) {
+  const state =
+    metric.value != null ? "" : metric.note === "分支机构不对应独立报告主体" ? "不适用" : metric.period === "累计月份不完整" ? "数据不完整" : "暂无数据";
   return (
     <div data-testid="fund-metric-sheet">
-      <p className="my-2 text-xs text-ink-2">
-        {metric.basis} · {metric.period}
-        {metric.dataDate ? ` · 数据日期 ${metric.dataDate}` : ""}
-        {metric.note ? ` · ${metric.note}` : ""}
-        {caption ?? ""}
-      </p>
+      {state ? <p className="my-2 text-xs text-ink-2">{state}</p> : <div className="h-2" />}
       <table className="w-full text-sm">
         <thead className="text-xs text-ink-2">
           <tr>

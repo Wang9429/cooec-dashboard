@@ -18,7 +18,6 @@ const PAGES: [string, string][] = [
   ["funds", "org=HQ&sub=1&asof=2026-11-13"],
   ["property-rights", "org=HQ&sub=1&asof=2026-11-13"],
   ["international-business", "org=HQ&sub=1&asof=2026-11-13"],
-  ["engineering-projects", "org=HQ&sub=1&asof=2026-11-13"],
 ];
 
 async function main() {

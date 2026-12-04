@@ -391,7 +391,7 @@ function useListPageSize(ref: RefObject<HTMLElement | null>, count: number, key:
     const measure = () => {
       const table = ref.current?.querySelector("table");
       if (!table || document.body.hasAttribute("data-scroll-locked")) return;
-      const foot = document.querySelector("footer")?.getBoundingClientRect().height ?? 32;
+      const foot = document.querySelector("footer")?.getBoundingClientRect().height ?? 0;
       const top = table.getBoundingClientRect().top;
       const room = window.innerHeight - top - foot - 8;
       const all = Math.max(1, Math.floor((room - 44) / 38));

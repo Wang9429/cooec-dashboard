@@ -1,7 +1,8 @@
 /**
- * 复刻页面对照：投资管理、国际化业务、工程项目管理在当前预览与 V2.3 原发布包中逐像素、逐文字比较，含下钻与弹窗。
+ * 复刻页面对照：投资管理、国际化业务在当前预览与 V2.3 原发布包中逐像素、逐文字比较，含下钻与弹窗。
+ * 工程项目管理已下线（旧地址跳转综合总览），不再参与对照。
  * 前提：当前预览 4180、原发布包 4173 均在运行。
- * 用法：npx tsx scripts/replica-parity.ts [--page=investment|international-business|engineering-projects] [--out=文件] [--diff=目录] [--text-only]
+ * 用法：npx tsx scripts/replica-parity.ts [--page=investment|international-business] [--out=文件] [--diff=目录] [--text-only]
  *   --text-only：美化阶段只核对文字、操作结果与页面尺寸，不比较像素颜色。
  */
 import fs from "node:fs";
@@ -72,27 +73,8 @@ const INTL: Scenario[] = [
   { page: "international-business", q: BASE_Q[0], steps: ['select=[data-testid="intl-award-unit"]|2'] },
 ];
 
-const ENG: Scenario[] = [
-  ...BASE_Q.map((q) => ({ page: "engineering-projects", q })),
-  ...["edim=cat", "etab=budget", "etab=contract", "estat=在建", "eunit=ORG-A%2B", "ecat=海上安装", "asof=2026-01-15", "asof=2026-06-30&etab=budget", "org=ORG-A&sub=0"].map((s) => ({
-    page: "engineering-projects",
-    q: merge(BASE_Q[0], s),
-  })),
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['[data-testid="eng-inbuild-count"]'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['[data-testid="eng-project-list"] tbody tr:nth-child(1)'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['[data-testid="eng-project-list"] tbody tr:nth-child(1)', "text=组织团队"] },
-  { page: "engineering-projects", q: merge(BASE_Q[0], "etab=budget"), steps: ['[data-testid^="budget-expand-"]'] },
-  { page: "engineering-projects", q: merge(BASE_Q[0], "etab=budget"), steps: ['[data-testid^="adjust-"]'] },
-  { page: "engineering-projects", q: merge(BASE_Q[0], "etab=budget"), steps: ['[data-testid^="occupy-"]'] },
-  { page: "engineering-projects", q: merge(BASE_Q[0], "etab=contract"), steps: ['[data-testid^="batch-"]'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['[data-testid="eng-list-pager"] button:last-child'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['[data-testid="eng-project-list"] th:nth-child(1) button'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['select=select[aria-label="项目"]|2'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ['select=select[aria-label="项目状态"]|2'] },
-  { page: "engineering-projects", q: BASE_Q[0], steps: ["click=#eng-dist-first"] },
-];
 
-const ALL: Scenario[] = [...INV, ...INTL, ...ENG];
+const ALL: Scenario[] = [...INV, ...INTL];
 
 async function act(page: Page, step: string) {
   if (step.startsWith("wait=")) return new Promise((r) => setTimeout(r, Number(step.slice(5))));
@@ -106,12 +88,6 @@ async function act(page: Page, step: string) {
       return true;
     }, t);
     if (!ok) throw new Error(`找不到：${step}`);
-  } else if (step === "click=#eng-dist-first") {
-    const box = await page.$eval('[data-testid="eng-dist"] canvas', (el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width };
-    });
-    await page.mouse.click(box.x + 140, box.y + 8 + 14);
   } else if (step.startsWith("select=")) {
     const [sel, idx] = step.slice(7).split("|");
     const val = await page.$eval(sel, (el, i) => (el as HTMLSelectElement).options[Number(i)]?.value ?? "", idx);

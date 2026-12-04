@@ -158,10 +158,6 @@ async function main() {
     const ovHits = await bodyHits('[data-testid="ov-funds"]');
     if (ovHits.length) hits.push(`总览资金卡片：${ovHits.join("、")}`);
     check("展示清理 · 资金页各页签、下钻、总览资金卡片无合成补充／限额配置／资金单据口径／缺失类别／法人等字样", hits.length === 0, hits.join("；") || `${views.length + 4} 个视图`);
-    const footer = await page.$eval("footer", (el) => (el as HTMLElement).innerText);
-    await open(page, `/funds/?${q}`);
-    const fFooter = await page.$eval("footer", (el) => (el as HTMLElement).innerText);
-    check("展示清理 · 总览与资金页底部保留“合成数据”标识", footer.includes("合成数据") && fFooter.includes("合成数据"));
   }
 
   /* 资金集中度：海工整体，切换组织不变，79.03%，存款与限额 */
@@ -179,7 +175,7 @@ async function main() {
     );
     await open(page, "/overview/?org=ORG-A&sub=1&asof=2026-11-13");
     const ov = await text(page, "ov-fund-conc");
-    check("资金集中度 · 总览（所属单位A）同为海工整体 79.03%，存款 158,060.00、限额 200,000.00", !!ov && ov.includes("79.03") && ov.includes("200,000.00") && ov.includes("海工整体"), ov ?? "");
+    check("资金集中度 · 总览（所属单位A）同为 79.03%，只显示指标名称、数值和单位", ov === "资金集中度 79.03 %", ov ?? "");
   }
 
   /* 账户余额：各分类维度无缺失类别，图例合计与资金余额／范围小计一致；清单不横向溢出、行高一致 */
@@ -284,15 +280,13 @@ async function main() {
       seg.join("｜"),
     );
     check(
-      "逾期未付款 · 总部含下级 2026-11-13：全部企业 320.76 万元 = 国企＋民营＋外资；表格性质只有三类；提示“2笔缺少应付日期，未计入逾期”",
-      Math.abs(totalOf(all) - 320.76) < 0.005 && Math.abs(sum - totalOf(all)) < 0.015 && natures.every((n) => ["国企", "民营", "外资"].includes(n ?? "")) && !!all?.includes("2笔缺少应付日期，未计入逾期"),
+      "逾期未付款 · 总部含下级 2026-11-13：全部企业 320.76 万元 = 国企＋民营＋外资；表格性质只有三类；汇总行只显示“逾期未付款 320.76 万元”",
+      Math.abs(totalOf(all) - 320.76) < 0.005 && Math.abs(sum - totalOf(all)) < 0.015 && natures.every((n) => ["国企", "民营", "外资"].includes(n ?? "")) && all === "逾期未付款 320.76 万元",
       `${all}｜${partText.join("、")}`,
     );
-    const ovHint = await (async () => {
-      await open(page, "/overview/?org=HQ&sub=1&asof=2026-11-13");
-      return text(page, "ov-fund-due-hint");
-    })();
-    check("逾期未付款 · 总览提示与详情页一致", ovHint === "2笔缺少应付日期，未计入逾期", ovHint ?? "");
+    await open(page, "/overview/?org=HQ&sub=1&asof=2026-11-13");
+    const ovDue = await text(page, "ov-fund-due");
+    check("逾期未付款 · 总览只显示指标名称、数值和单位，与详情页一致", ovDue === "逾期未付款 320.76 万元", ovDue ?? "");
   }
 
   /* 合并抵消下钻：表头、统计期间、金额单位、当前组织 */
@@ -302,8 +296,8 @@ async function main() {
     const ths = await page.$$eval('[data-testid="fund-elim"] thead th', (t) => t.map((x) => (x as HTMLElement).innerText.trim()).filter(Boolean));
     const title = await page.evaluate(() => document.querySelector('[role="dialog"] h2')?.textContent ?? "");
     check(
-      "合并抵消下钻 · 指标名称、统计期间、金额单位、当前组织；表头为所属单位／合并抵消前／合并抵消调整合计／合并抵消后",
-      title.includes("经营活动现金流净额") && /2026年1—\d+月累计/.test(head) && head.includes("金额单位：万元") && head.includes("当前组织：海油工程总部") && ths.join("|") === "所属单位|合并抵消前|合并抵消调整合计|合并抵消后",
+      "合并抵消下钻 · 指标名称与金额单位（不显示统计期间、当前组织说明）；表头为所属单位／合并抵消前／合并抵消调整合计／合并抵消后",
+      title.includes("经营活动现金流净额") && head === "金额单位：万元" && ths.join("|") === "所属单位|合并抵消前|合并抵消调整合计|合并抵消后",
       `${title}｜${head}｜${ths.join("、")}`,
     );
   }
@@ -611,6 +605,179 @@ async function main() {
       "产权管理 · 历史查询日 2026-06-30：11-20 才完成的事项显示为办理中，06-05 之后才发起的事项不展示",
       hist?.[3] === "办理中" && (await pageInfo()).rows.length === all("ORG-A1", "2026-06-30").length && all("ORG-A1", "2026-06-30").every((r) => r.start <= "2026-06-30"),
       `REG-001 ${hist?.[3]}；事项 ${(await pageInfo()).rows.length} 条`,
+    );
+  }
+
+  /* 导航与旧地址：五个页面，工程项目管理已下线并跳转综合总览 */
+  {
+    await page.setViewport({ width: 1440, height: 900 });
+    const q = "org=ORG-A&sub=1&asof=2026-10-15";
+    await open(page, `/overview/?${q}`);
+    const nav = await page.$$eval('nav[aria-label="页面导航"] a', (as) => as.map((a) => (a as HTMLElement).innerText.trim()));
+    check("导航 · 顺序为 综合总览｜投资管理｜资金管理｜产权管理｜国际化业务", nav.join("|") === "综合总览|投资管理|资金管理|产权管理|国际化业务", nav.join("｜"));
+    const visits: string[] = [];
+    let navOk = true;
+    for (const [label, path] of [["投资管理", "/investment/"], ["资金管理", "/funds/"], ["产权管理", "/property-rights/"], ["国际化业务", "/international-business/"], ["综合总览", "/overview/"]]) {
+      await page.evaluate((l) => [...document.querySelectorAll('nav[aria-label="页面导航"] a')].find((a) => (a as HTMLElement).innerText.trim() === l)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })), label);
+      await new Promise((r) => setTimeout(r, 900));
+      const u = new URL(page.url());
+      const sp = u.searchParams;
+      const active = await page.$eval('nav[aria-label="页面导航"] a[aria-current="page"]', (a) => (a as HTMLElement).innerText.trim()).catch(() => "");
+      const ok = u.pathname.endsWith(path) && sp.get("org") === "ORG-A" && sp.get("asof") === "2026-10-15" && active === label;
+      if (!ok) navOk = false;
+      visits.push(`${label}→${u.pathname.replace(/.*\/v23/, "")}?${sp.toString()}（当前项 ${active}）`);
+    }
+    check("导航 · 依次点击五个页面，地址正确、当前项高亮、保留管理组织与日期", navOk, visits.join("；"));
+    await open(page, `/engineering-projects/?${q}`);
+    await new Promise((r) => setTimeout(r, 800));
+    const red = new URL(page.url());
+    check(
+      "旧地址 · /engineering-projects/ 带参数访问时跳转到综合总览并保留查询条件",
+      red.pathname.endsWith("/overview/") && red.searchParams.get("org") === "ORG-A" && red.searchParams.get("asof") === "2026-10-15" && !!(await page.$('[data-testid="ov-prop"]')),
+      `${red.pathname}?${red.searchParams.toString()}`,
+    );
+    await open(page, "/engineering-projects/");
+    await new Promise((r) => setTimeout(r, 800));
+    check("旧地址 · /engineering-projects/ 无参数访问时跳转到综合总览", new URL(page.url()).pathname.endsWith("/overview/"), page.url());
+    const links: string[] = [];
+    for (const path of ["/overview/", "/investment/", "/funds/", "/property-rights/", "/international-business/"]) {
+      await open(page, `${path}?org=HQ&sub=1&asof=2026-11-13`);
+      links.push(...(await page.$$eval("a", (as) => as.map((a) => a.getAttribute("href") ?? "").filter((h) => h.includes("engineering")))));
+      links.push(...(await page.evaluate(() => (document.body.innerText.includes("工程项目管理") ? ["正文含“工程项目管理”"] : []))));
+    }
+    check("旧地址 · 五个页面不再有指向工程项目管理的链接或入口", links.length === 0, links.join("、") || "无");
+  }
+
+  /* 说明性文字：五个页面、下钻、弹窗、抽屉均不显示 */
+  {
+    const REMOVED = [
+      "数据说明", "只读展示", "另注明者除外", "合成数据", "合成示例", "合成补充", "资金单据口径", "限额配置", "按资金单据统计",
+      "缺少应付日期", "未计入逾期", "当前期间仅包含", "内部划转不计入", "银行资金流水", "报表期", "余额日期", "财务报表期",
+      "海工整体", "未年化", "· 数据日期", "当前组织：", "图表只含", "未折算", "只含已折算", "原币单位，不折成万元", "· 限额", "· 累计", "· 期末",
+      "分支机构不对应独立报告主体", "未取得所选日应付台账", "按台账日", "相关行与合计显示",
+    ];
+    const views = [
+      "/overview/?org=HQ&sub=1&asof=2026-11-13",
+      "/overview/?org=ORG-B1&sub=0&asof=2026-10-15",
+      "/overview/?org=HQ&sub=1&asof=2026-01-15",
+      "/investment/?org=HQ&sub=1&asof=2026-11-13",
+      "/property-rights/?org=HQ&sub=1&asof=2026-11-13",
+      "/international-business/?org=HQ&sub=1&asof=2026-11-13",
+      "/international-business/?org=HQ&sub=1&asof=2026-11-13&itab=cost",
+      ...["", "&ftab=flow", "&ftab=flow&fspan=month", "&ftab=flow&fspan=month&fflow=self:HQ", "&ftab=due", "&fdim=ccy&fkey=其他", "&fmetric=roe", "&fmetric=balance", "&felim=1", "&felim=1&ffocus=ORG-A"].map(
+        (v) => `/funds/?org=HQ&sub=1&asof=2026-11-13${v}`,
+      ),
+      ...["", "&ftab=flow", "&ftab=due", "&fmetric=roe", "&felim=1"].map((v) => `/funds/?org=ORG-B1&sub=0&asof=2026-10-15${v}`),
+      ...["&ftab=due", "&fmetric=roe", "&felim=1"].map((v) => `/funds/?org=HQ&sub=1&asof=2026-01-15${v}`),
+      "/funds/?org=HQ&sub=1&asof=2026-03-31&ftab=due",
+    ];
+    const hits: string[] = [];
+    for (const v of views) {
+      await open(page, v);
+      const h = await page.evaluate((words) => {
+        const t = document.body.innerText;
+        const titles = [...document.querySelectorAll("[title]")].map((e) => e.getAttribute("title") ?? "").join("\n");
+        return (words as string[]).filter((w) => t.includes(w) || titles.includes(w));
+      }, REMOVED);
+      if (h.length) hits.push(`${v}：${h.join("、")}`);
+    }
+    const noFooter = await page.$("footer");
+    check(`说明性文字 · ${views.length} 个页面状态（含下钻、抽屉）均不含已删除说明文字，页面无底部说明栏`, hits.length === 0 && !noFooter, hits.join("；") || `${views.length} 个状态`);
+    await open(page, "/investment/?org=HQ&sub=1&asof=2026-11-13");
+    await page.click('[data-testid="inv-kpis"] button:nth-child(4)');
+    await new Promise((r) => setTimeout(r, 400));
+    const drawer = await page.$eval('[role="dialog"]', (d) => (d as HTMLElement).innerText).catch(() => "");
+    check("说明性文字 · 投资下钻抽屉保留指标、单位与返回上一级，无已删除说明文字", drawer.includes("年度计划执行率") && drawer.includes("万元") && REMOVED.every((w) => !drawer.includes(w)), drawer.split("\n").slice(0, 3).join(" "));
+    const units: string[] = [];
+    for (const [v, sel, unit] of [
+      ["/funds/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="fund-conc-parts"]', "万元"],
+      ["/funds/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="fund-m-bal"]', "万元"],
+      ["/funds/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="fund-account-table"] thead', "万元"],
+      ["/funds/?org=HQ&sub=1&asof=2026-11-13&felim=1", '[data-testid="fund-elim"]', "金额单位：万元"],
+      ["/overview/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="ov-invest"]', "金额单位：万元"],
+      ["/overview/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="ov-intl"]', "单位：万元"],
+      ["/property-rights/?org=HQ&sub=1&asof=2026-11-13", '[data-testid="prop-class"] thead', "万元"],
+    ] as const) {
+      await open(page, v);
+      const t = await page.$eval(sel, (el) => (el as HTMLElement).innerText).catch(() => "");
+      if (!t.includes(unit)) units.push(`${sel} 缺 ${unit}`);
+    }
+    check("说明性文字 · 删除页脚后金额单位仍在指标、表头或图表上", units.length === 0, units.join("；") || "7 处单位均在");
+  }
+
+  /* 综合总览右下角：产权管理 · 出资人构成，与产权管理页同一取数与配色 */
+  {
+    const read = (root: string) =>
+      page.evaluate((r) => {
+        const box = document.querySelector(r) as HTMLElement | null;
+        if (!box) return null;
+        const legend = [...box.querySelectorAll('ul[data-testid$="-legend"] li')].map((li) => (li as HTMLElement).innerText.replace(/\s+/g, " ").trim());
+        const arcs = [...box.querySelectorAll("path[data-investor]")].map((p) => `${p.getAttribute("data-investor")}:${p.getAttribute("fill")}`);
+        const labels = [...box.querySelectorAll('text[data-testid$="-label"]')].map((t) => t.textContent);
+        const state = (box.querySelector('text[data-testid$="-state"]') as SVGTextElement | null)?.textContent ?? "";
+        const svgTexts = [...box.querySelectorAll("svg text")].length;
+        return { legend, arcs, labels, state, svgTexts };
+      }, root);
+    const scopes = ["HQ", "ORG-A", "ORG-A1", "ORG-D", "ORG-F", "ORG-OV", "ORG-B1", "ORG-E"];
+    const lines: string[] = [];
+    let same = true;
+    for (const asof of ["2026-11-13", "2026-07-15", "2026-03-31"]) {
+      for (const org of scopes) {
+        await open(page, `/overview/?org=${org}&sub=1&asof=${asof}`);
+        const ov = await read('[data-testid="ov-prop"]');
+        await open(page, `/overview/?org=${org}&sub=0&asof=${asof}`);
+        const ovSelf = await read('[data-testid="ov-prop"]');
+        await open(page, `/property-rights/?org=${org}&sub=1&asof=${asof}`);
+        const pp = await read('[data-testid="prop-investors"]');
+        const ok = !!ov && JSON.stringify(ov) === JSON.stringify(pp) && JSON.stringify(ovSelf) === JSON.stringify(ov);
+        if (!ok) same = false;
+        lines.push(`${asof} ${org}：${ov?.state || ov?.legend.join("、")}${ok ? "" : ` ≠ 产权页 ${pp?.state || pp?.legend.join("、")}`}`);
+      }
+    }
+    check("总览产权管理 · 8 个组织 × 3 个查询日：图例、扇区配色、环内标签、无数据状态与产权管理页完全一致；含下级与仅本级相同（不汇总下级）", same, lines.join("\n    "));
+    await open(page, "/overview/?org=HQ&sub=1&asof=2026-11-13");
+    const hq = await read('[data-testid="ov-prop"]');
+    check(
+      "总览产权管理 · 海油工程总部：国家出资企业（集团公司）53.38%、社会公众股东（合计）30.79%、境内外机构投资者（合计）13.57%、集团所属企业甲 2.26%；环内 53.4%、30.8%、13.6%，2.26% 只在图例",
+      hq?.legend.join("|") === "国家出资企业（集团公司） 53.38%|社会公众股东（合计） 30.79%|境内外机构投资者（合计） 13.57%|集团所属企业甲 2.26%" &&
+        hq?.labels.join() === "53.4%,30.8%,13.6%" && hq?.svgTexts === 3,
+      `${hq?.legend.join("、")}；环内 ${hq?.labels.join("、")}`,
+    );
+    const card = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid="ov-prop"]') as HTMLElement;
+      const body = c.querySelector('[data-testid="ov-prop-investor-donut"]') as HTMLElement;
+      const svg = body.querySelector("svg")!.getBoundingClientRect();
+      const lg = body.querySelector("ul")!.getBoundingClientRect();
+      const bb = body.getBoundingClientRect();
+      const ring = Math.min(svg.width, svg.height) * (184 / 188);
+      const ringLeft = svg.left + (svg.width - ring) / 2;
+      const grid = document.querySelector('[data-testid="overview-page"]')!.getBoundingClientRect();
+      const cb = c.getBoundingClientRect();
+      return {
+        text: c.innerText.split("\n").map((x) => x.trim()).filter(Boolean),
+        leftOfLegend: svg.right <= lg.left,
+        gaps: [Math.round(ringLeft - bb.left), Math.round(bb.right - lg.right)],
+        legendFont: parseFloat(getComputedStyle(body.querySelector("ul")!).fontSize),
+        bottomRight: Math.abs(cb.right - grid.right) < 2 && Math.abs(cb.bottom - grid.bottom) < 2,
+        href: (c.querySelector("a") as HTMLAnchorElement).getAttribute("href") ?? "",
+      };
+    });
+    check(
+      "总览产权管理 · 位于右下角，只含模块标题、图表标题、环图、出资人名称与比例和“查看 →”；环图在左、图例在右，整体居中",
+      card.bottomRight && card.text.join("|") === "产权管理|查看|出资人构成|53.4%|30.8%|13.6%|国家出资企业（集团公司）|53.38%|社会公众股东（合计）|30.79%|境内外机构投资者（合计）|13.57%|集团所属企业甲|2.26%" && card.leftOfLegend && Math.abs(card.gaps[0] - card.gaps[1]) <= 4,
+      `${card.text.join("｜")}；左右留白 ${card.gaps.join("／")}px`,
+    );
+    await open(page, "/property-rights/?org=HQ&sub=1&asof=2026-11-13");
+    const propFont = await page.$eval('[data-testid="prop-investor-legend"]', (u) => parseFloat(getComputedStyle(u).fontSize));
+    check("总览产权管理 · 图例字号大于产权管理页", card.legendFont > propFont, `总览 ${card.legendFont}px，产权页 ${propFont}px`);
+    await open(page, "/overview/?org=ORG-D&sub=0&asof=2026-07-15");
+    await page.evaluate(() => (document.querySelector('[data-testid="ov-prop"] a') as HTMLElement).click());
+    await new Promise((r) => setTimeout(r, 900));
+    const to = new URL(page.url());
+    check(
+      "总览产权管理 · “查看 →”进入产权管理页并带入当前企业与查询日期",
+      to.pathname.endsWith("/property-rights/") && to.searchParams.get("org") === "ORG-D" && to.searchParams.get("asof") === "2026-07-15" && (await text(page, "prop-org")) === orgDisplayName("ORG-D"),
+      `${to.pathname}?${to.searchParams.toString()}`,
     );
   }
 
