@@ -73,6 +73,10 @@ BASELINE_URL=… npm run frozen:parity                     # 资金管理、综�
 BASELINE_URL=http://127.0.0.1:4183 npx tsx scripts/data-consistency.ts   # 与精简前版本逐状态比较表格行与指标数字
 npx tsx scripts/reconcile.ts [--no-browser]                              # 五页业务数据对账（全部组织 × 含下级／仅本级 × 5 个查询日，及总览与专题页展示值）
 npm run test:intl-edge                                                     # 国际化边界情况测试样例（计划>0实际0、计划缺失、计划为0、无记录），不依赖浏览器
+npx tsx scripts/inv-count-audit.ts [输出.md]                               # 投资年度计划项目核对（项目清单、阶段分布、未计入原因、组织逐层合计）
+BASE=<站点>/cooec-dashboard/v23 npx tsx scripts/default-scope-check.ts     # 无参数、无缓存首次打开：默认组织、含下级、查询日期与关键数据
+BASE=<站点>/cooec-dashboard/v23 npx tsx scripts/inv-count-drill.ts        # 年度计划项目数下钻逐级合计
+ROOT=<站点>/cooec-dashboard SHOT=<目录> npx tsx scripts/public-acceptance.ts # 公网发布验收与截图
 npx tsx scripts/text-dump.ts --out=文件                                   # 导出各页面状态（含下钻、弹窗）的全部可见文字
 ```
 
