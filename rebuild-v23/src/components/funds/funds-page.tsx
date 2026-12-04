@@ -51,12 +51,19 @@ import {
 } from "./tables";
 
 const NUM: CSSProperties = {
-  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-  fontWeight: 500,
+  fontFamily: 'Inter, "DIN Alternate", Bahnschrift, Roboto, "Helvetica Neue", Arial, sans-serif',
+  fontWeight: 600,
+  letterSpacing: "-0.01em",
   fontVariantNumeric: "tabular-nums",
   fontFeatureSettings: '"tnum" 1',
 };
-const CARD = "rounded-xl border border-line bg-white px-3 py-2 shadow-card";
+const DEEP = "#112E50";
+const TECH = "#246BEE";
+const TEAL = "#0FAAA5";
+const ACCENT =
+  "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[linear-gradient(90deg,#246BEE_0%,#4096F3_40%,#0FAAA5_75%,rgba(15,170,165,0)_100%)]";
+const SURFACE = "border border-[#DFEAF5] bg-[linear-gradient(180deg,#FFFFFF_0%,#FFFFFF_60%,#F7FBFF_100%)]";
+const CARD = `relative overflow-hidden rounded-xl ${SURFACE} px-3.5 pt-2.5 pb-3 shadow-card ${ACCENT}`;
 const FOCUS = "focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none";
 
 const METRIC_KEYS: ReportMetricKey[] = [
@@ -136,19 +143,59 @@ function useFitRows(ref: RefObject<HTMLDivElement | null>, total: number, key: s
   return rows;
 }
 
+function Unit({ unit }: { unit: string }) {
+  return (
+    <span data-unit={unit} className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-[#6B819A]">
+      {unit}
+    </span>
+  );
+}
+
+/** 指标名称在上、数值与单位在下；size 为数值字号档位，同层级指标取同一档。 */
+function Figure({ label, value, unit, size, color = DEEP }: { label: string; value: string; unit?: string; size: "lg" | "md"; color?: string }) {
+  return (
+    <>
+      <span className="block text-[13px] leading-4 text-[#526B85]">{label}</span>
+      <span className={`flex items-baseline gap-1 whitespace-nowrap ${size === "lg" ? "mt-1.5" : "mt-1"}`}>
+        <span
+          style={{ ...NUM, color: value === "—" ? "#A3B3C6" : color, ...(value === "—" ? { fontWeight: 400 } : {}) }}
+          className={`leading-none ${size === "lg" ? "text-[30px]" : "text-[21px] min-[1440px]:text-[22px]"}`}
+        >
+          {value}
+        </span>
+        {unit && value !== "—" ? <Unit unit={unit} /> : null}
+      </span>
+    </>
+  );
+}
+
+function PartRow({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+      <span className="text-[13px] leading-5 text-[#526B85]">{label}</span>
+      <span className="flex items-baseline gap-1">
+        <span style={{ ...NUM, color: value === "—" ? "#A3B3C6" : DEEP }} className="text-[15px] leading-5">
+          {value}
+        </span>
+        {unit && value !== "—" ? <Unit unit={unit} /> : null}
+      </span>
+    </span>
+  );
+}
+
 function MetricTile({
   testId,
   label,
   value,
   unit,
-  tone,
+  color,
   onClick,
 }: {
   testId: string;
   label: string;
   value: string;
   unit?: string;
-  tone: string;
+  color: string;
   onClick: () => void;
 }) {
   return (
@@ -156,20 +203,9 @@ function MetricTile({
       type="button"
       data-testid={testId}
       onClick={onClick}
-      className={`min-w-0 rounded-xl border border-line bg-panel px-2 py-2 text-left shadow-[0_1px_2px_rgba(16,45,80,0.04)] ${FOCUS}`}
-      style={{ borderTop: `2px solid ${tone}` }}
+      className={`relative min-w-0 overflow-hidden rounded-xl ${SURFACE} px-3 pt-2.5 pb-2.5 text-left shadow-[0_1px_2px_rgba(17,46,80,0.04)] transition-colors hover:border-[#C5D9F3] ${ACCENT} ${FOCUS}`}
     >
-      <span className="block text-[13px] leading-4 text-ink-2">{label}</span>
-      <span className="mt-1 flex items-baseline gap-1 whitespace-nowrap">
-        <span style={{ ...NUM, color: tone }} className="text-[30px] leading-none">
-          {value}
-        </span>
-        {unit && value !== "—" ? (
-          <span data-unit={unit} className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-            {unit}
-          </span>
-        ) : null}
-      </span>
+      <Figure label={label} value={value} unit={unit} size="lg" color={color} />
     </button>
   );
 }
@@ -189,23 +225,13 @@ function SmallMetric({
 }) {
   return (
     <button type="button" data-testid={testId} onClick={onClick} className={`min-w-0 text-left ${FOCUS}`}>
-      <span className="block text-[13px] leading-4 font-normal text-ink-2">{label}</span>
-      <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-        <span style={NUM} className="text-[23px] leading-none text-ink">
-          {value}
-        </span>
-        {unit && value !== "—" ? (
-          <span data-unit={unit} className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-            {unit}
-          </span>
-        ) : null}
-      </span>
+      <Figure label={label} value={value} unit={unit} size="md" />
     </button>
   );
 }
 
 function CardHead({ title }: { title: string }) {
-  return <h2 className="mb-1 text-[14px] font-medium text-ink">{title}</h2>;
+  return <h2 className="mb-2 text-[14px] leading-5 font-semibold text-[#112E50]">{title}</h2>;
 }
 
 function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
@@ -384,8 +410,9 @@ export function FundsPage() {
     return { ...r, value: s.missing || s.empty ? null : s.balance };
   });
 
+  const balMissing = bal.empty || bal.missing;
   const summaryCard = (
-    <div className={CARD}>
+    <div className={`${CARD} flex flex-col`}>
       <CardHead title="资金概况" />
       <button
         type="button"
@@ -393,33 +420,11 @@ export function FundsPage() {
         onClick={() => patch({ fmetric: "balance", felim: null })}
         className={`min-w-0 text-left ${FOCUS}`}
       >
-        <span className="block text-[13px] leading-4 text-ink-2">资金余额</span>
-        <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-          <span style={NUM} className="text-[31px] leading-none text-brand">
-            {bal.empty || bal.missing ? "—" : wanText(bal.balance)}
-          </span>
-          {bal.empty || bal.missing ? null : (
-            <span data-unit="万元" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-              万元
-            </span>
-          )}
-        </span>
+        <Figure label="资金余额" value={balMissing ? "—" : wanText(bal.balance)} unit="万元" size="lg" />
       </button>
-      <div data-testid="fund-balance-parts" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-4 text-ink-2">
-        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-          可用{" "}
-          <span style={NUM} className="text-[23px] leading-none text-ink">
-            {bal.missing || bal.empty ? "—" : wanText(bal.available)}
-          </span>{" "}
-          万元
-        </span>
-        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-          受限{" "}
-          <span style={NUM} className="text-[23px] leading-none text-ink">
-            {bal.missing || bal.empty ? "—" : wanText(bal.restricted)}
-          </span>{" "}
-          万元
-        </span>
+      <div data-testid="fund-balance-parts" className="mt-auto space-y-0.5 pt-2.5">
+        <PartRow label="可用" value={balMissing ? "—" : wanText(bal.available)} unit="万元" />
+        <PartRow label="受限" value={balMissing ? "—" : wanText(bal.restricted)} unit="万元" />
       </div>
     </div>
   );
@@ -428,54 +433,50 @@ export function FundsPage() {
     <div className="flex flex-col gap-3 overflow-x-hidden" data-testid="fund-page">
       <section
         data-testid="fund-metrics"
-        className="rounded-xl border border-line bg-white px-3 py-3 shadow-card min-[1440px]:px-4"
+        className={`rounded-xl ${SURFACE} px-3 py-3 shadow-card min-[1440px]:px-4`}
       >
-        <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink">
-          <span className="h-3.5 w-1 rounded-full bg-brand" />
+        <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-[#112E50]">
+          <span className="h-3.5 w-1 rounded-full bg-[linear-gradient(180deg,#246BEE,#0FAAA5)]" />
           一利五率
         </h2>
         <div className="grid grid-cols-2 gap-1.5 min-[1100px]:grid-cols-6">
-          <MetricTile testId="fund-m-profit" tone="#2563EB" label="利润总额" value={metricText(mProfit)} unit="万元" onClick={() => openMetric("totalProfit")} />
-          <MetricTile testId="fund-m-roe" tone="#0E8A84" label="净资产收益率" value={metricText(mRoe)} unit={mRoe.value == null ? undefined : "%"} onClick={() => openMetric("roe")} />
-          <MetricTile testId="fund-m-lev" tone="#3C4FA8" label="资产负债率" value={metricText(mLev)} unit={mLev.value == null ? undefined : "%"} onClick={() => openMetric("lev")} />
-          <MetricTile testId="fund-m-rd" tone="#1C7CA6" label="研发经费投入强度" value={metricText(mRd)} unit={mRd.value == null ? undefined : "%"} onClick={() => openMetric("rd")} />
-          <MetricTile testId="fund-m-labor" tone="#2A6A9A" label="全员劳动生产率" value={metricText(mLabor)} unit={mLabor.value == null ? undefined : "万元/人"} onClick={() => openMetric("labor")} />
-          <MetricTile testId="fund-m-cashrate" tone="#2563EB" label="营业收现率" value={metricText(mCash)} unit={mCash.value == null ? undefined : "%"} onClick={() => openMetric("cashRate")} />
+          <MetricTile testId="fund-m-profit" color={DEEP} label="利润总额" value={metricText(mProfit)} unit="万元" onClick={() => openMetric("totalProfit")} />
+          <MetricTile testId="fund-m-roe" color={TECH} label="净资产收益率" value={metricText(mRoe)} unit={mRoe.value == null ? undefined : "%"} onClick={() => openMetric("roe")} />
+          <MetricTile testId="fund-m-lev" color={TECH} label="资产负债率" value={metricText(mLev)} unit={mLev.value == null ? undefined : "%"} onClick={() => openMetric("lev")} />
+          <MetricTile testId="fund-m-rd" color={TECH} label="研发经费投入强度" value={metricText(mRd)} unit={mRd.value == null ? undefined : "%"} onClick={() => openMetric("rd")} />
+          <MetricTile testId="fund-m-labor" color={DEEP} label="全员劳动生产率" value={metricText(mLabor)} unit={mLabor.value == null ? undefined : "万元/人"} onClick={() => openMetric("labor")} />
+          <MetricTile testId="fund-m-cashrate" color={TECH} label="营业收现率" value={metricText(mCash)} unit={mCash.value == null ? undefined : "%"} onClick={() => openMetric("cashRate")} />
         </div>
       </section>
 
       <section
         data-testid="fund-row2"
-        className={`grid gap-2 ${hq ? "min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.95fr)]" : "min-[1100px]:grid-cols-4"}`}
+        className={`grid gap-2 ${hq ? "min-[1100px]:grid-cols-[minmax(0,1.8fr)_minmax(0,0.85fr)_minmax(0,0.85fr)_minmax(0,0.95fr)]" : "min-[1100px]:grid-cols-4"}`}
       >
         {hq ? (
-          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(7.5rem,0.8fr)] gap-2">
+          <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2">
             {summaryCard}
             <div data-testid="fund-m-conc" className={`${CARD} flex flex-col`}>
               <CardHead title="资金集中度" />
-              <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-                <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
+              <span className="flex items-baseline gap-1 whitespace-nowrap">
+                <span
+                  style={{ ...NUM, color: conc.rate == null ? "#A3B3C6" : TEAL }}
+                  className="text-[30px] leading-none"
+                  data-testid="fund-conc-rate"
+                >
                   {conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
                 </span>
-                {conc.rate == null ? null : (
-                  <span data-unit="%" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-                    %
-                  </span>
-                )}
+                {conc.rate == null ? null : <Unit unit="%" />}
               </span>
-              <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-[#E3EEF2]" aria-hidden="true">
                 <span
-                  className="block h-1 rounded-full bg-[#0E8A84]"
+                  className="block h-1.5 rounded-full bg-[linear-gradient(90deg,#3CC3BE,#0FAAA5)]"
                   style={{ width: `${conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
                 />
               </span>
-              <span className="mt-auto block space-y-0.5 pt-2 text-[12px] leading-4 text-ink-2" data-testid="fund-conc-parts">
-                <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                  财务公司存款 <span className="num text-ink">{wanText(conc.balance)}{conc.balance == null ? "" : " 万元"}</span>
-                </span>
-                <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                  存款限额 <span className="num text-ink">{quotaWan}{conc.quota ? " 万元" : ""}</span>
-                </span>
+              <span className="mt-auto block space-y-0.5 pt-2.5" data-testid="fund-conc-parts">
+                <PartRow label="财务公司存款" value={wanText(conc.balance)} unit="万元" />
+                <PartRow label="存款限额" value={quotaWan} unit={conc.quota ? "万元" : undefined} />
               </span>
             </div>
           </div>
@@ -484,14 +485,14 @@ export function FundsPage() {
         )}
         <div className={CARD}>
           <CardHead title="经营情况" />
-          <div className="mt-1 flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <SmallMetric testId="fund-m-rev" label="营业收入" value={metricText(mRev)} unit="万元" onClick={() => openMetric("revenue")} />
             <SmallMetric testId="fund-m-op" label="营业利润" value={metricText(mOp)} unit="万元" onClick={() => openMetric("opProfit")} />
           </div>
         </div>
         <div className={CARD}>
           <CardHead title="资产规模" />
-          <div className="mt-1 flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <SmallMetric testId="fund-m-asset" label="资产总额" value={metricText(mAssets)} unit="万元" onClick={() => openMetric("assets")} />
             <SmallMetric testId="fund-m-liab" label="负债总额" value={metricText(mLiab)} unit="万元" onClick={() => openMetric("liab")} />
           </div>
@@ -502,29 +503,19 @@ export function FundsPage() {
             type="button"
             data-testid="fund-m-ocf"
             onClick={() => ocf.period && patch({ felim: "1", fmetric: null, ffocus: null, fadj: null })}
-            className={`mt-1 min-w-0 text-left ${FOCUS}`}
+            className={`min-w-0 text-left ${FOCUS}`}
           >
-            <span className="block text-[13px] leading-4 text-ink-2">经营活动现金流净额</span>
-            <span className="mt-1.5 flex items-baseline gap-1 whitespace-nowrap">
-              <span style={NUM} className="text-[31px] leading-none text-ink">
-                {wanText(ocf.value)}
-              </span>
-              {ocf.value == null ? null : (
-                <span data-unit="万元" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-                  万元
-                </span>
-              )}
-            </span>
+            <Figure label="经营活动现金流净额" value={wanText(ocf.value)} unit="万元" size="lg" />
           </button>
           {ocf.issue ? (
-            <p className="mt-auto pt-1 text-[12px] text-ink-2" data-testid="fund-ocf-issue">
+            <p className="mt-auto pt-1 text-[12px] text-[#526B85]" data-testid="fund-ocf-issue">
               数据不完整
             </p>
           ) : null}
         </div>
       </section>
 
-      <section className="flex min-h-0 flex-col rounded-xl bg-white shadow-card">
+      <section className="flex min-h-0 flex-col rounded-xl border border-[#DFEAF5] bg-white shadow-card">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4">
           <Tabs
             value={tab}
@@ -618,14 +609,14 @@ export function FundsPage() {
                 <div className="overflow-x-hidden">
                   <table className="w-full table-fixed text-sm" data-testid="fund-account-table">
                     <colgroup>
-                      <col className="w-[11.5%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[9%]" />
-                      <col className="w-[9.5%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[18.5%]" />
+                      <col className="w-[8.5%]" />
+                      <col className="w-[8.5%]" />
                       <col className="w-[6.5%]" />
-                      <col className="w-[12.5%]" />
-                      <col className="w-[10.5%]" />
-                      <col className="w-[15.5%]" />
+                      <col className="w-[12%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[15%]" />
                       <col className="w-[10%]" />
                     </colgroup>
                     <thead className="bg-thead text-xs text-ink-2">

@@ -217,8 +217,8 @@ async function main() {
       const rate = await text(page, "fund-conc-rate");
       const parts = await text(page, "fund-conc-parts");
       check(
-        `资金集中度 · 总部${sub === "1" ? "含下级" : "仅本级"} · 总览显示资金集中度 79.03 %，第二行三项、第三行两项等宽`,
-        o.text.includes("资金集中度 79.03 %") && o.layout === "hq" && o.rows.join("") === "32" && new Set(o.widths[1]).size === 1,
+        `资金集中度 · 总部${sub === "1" ? "含下级" : "仅本级"} · 总览显示资金集中度 79.03 %，第二行三项、第三行两项与上一行三列对齐`,
+        o.text.includes("资金集中度 79.03 %") && o.layout === "hq" && o.rows.join("") === "32" && new Set(o.widths[1]).size === 1 && o.widths[1][0] === o.widths[0][0],
         `${o.rows.join("/")}，第三行宽 ${o.widths[1].join("／")}px`,
       );
       check(

@@ -584,49 +584,47 @@ export function OverviewPage() {
 
       <Card title="资金管理" icon={WalletCards} href={link("/funds/")} rebuilt testId="ov-funds">
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex flex-[1.25] items-center gap-4 pb-3">
+          <div className="grid flex-[1.25] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 pb-3">
             <div className="min-w-0 shrink-0" data-testid="ov-fund-bal">
               <Label>资金余额</Label>
               <div className="mt-2">
                 <Num value={bal.balance == null ? "—" : fmtWan(toWan(bal.balance))} unit="万元" color={DEEP} size="var(--ov-hero)" />
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-5">
-              <div className="w-fit space-y-2.5">
-                {parts.map((p) => (
-                  <div
-                    key={p.key}
-                    className="grid grid-cols-[auto_4.6rem_3.2rem_auto] items-center gap-x-2.5"
-                    style={{ fontSize: "var(--ov-label)" }}
-                    data-testid={p.key === "商业银行" ? "ov-fund-bank" : "ov-fund-finance"}
-                  >
-                    <span className="size-2.5 rounded-[3px]" style={{ background: p.color }} />
-                    <span className="text-[#526B85]">{p.key}</span>
-                    <span className="num text-right text-[#526B85]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
-                    <span className="num text-right font-semibold whitespace-nowrap" style={{ color: DEEP }}>
-                      {p.balance == null ? "—" : fmtWan(toWan(p.balance))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="shrink-0" style={{ width: "var(--ov-ring)", height: "var(--ov-ring)" }} data-testid="ov-fund-ring">
-                {balMissing ? (
-                  <div className="flex h-full items-center justify-center text-[#A3B3C6]" style={{ fontSize: "var(--ov-meta)" }}>
-                    未取得
-                  </div>
-                ) : (
-                  <Ring
-                    parts={parts
-                      .filter((p) => p.balance != null)
-                      .map((p) => ({ key: p.key, balance: p.balance ?? 0, color: p.color }))}
-                  />
-                )}
-              </div>
+            <div className="w-fit justify-self-center space-y-2.5">
+              {parts.map((p) => (
+                <div
+                  key={p.key}
+                  className="grid grid-cols-[auto_4.6rem_3.4rem_minmax(5.6em,auto)] items-center gap-x-2.5"
+                  style={{ fontSize: "var(--ov-label)" }}
+                  data-testid={p.key === "商业银行" ? "ov-fund-bank" : "ov-fund-finance"}
+                >
+                  <span className="size-2.5 rounded-[3px]" style={{ background: p.color }} />
+                  <span className="text-[#526B85]">{p.key}</span>
+                  <span className="num text-right text-[#526B85]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
+                  <span className="num text-right font-semibold whitespace-nowrap" style={{ color: DEEP }}>
+                    {p.balance == null ? "—" : fmtWan(toWan(p.balance))}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="shrink-0" style={{ width: "var(--ov-ring)", height: "var(--ov-ring)" }} data-testid="ov-fund-ring">
+              {balMissing ? (
+                <div className="flex h-full items-center justify-center text-[#A3B3C6]" style={{ fontSize: "var(--ov-meta)" }}>
+                  未取得
+                </div>
+              ) : (
+                <Ring
+                  parts={parts
+                    .filter((p) => p.balance != null)
+                    .map((p) => ({ key: p.key, balance: p.balance ?? 0, color: p.color }))}
+                />
+              )}
             </div>
           </div>
           <div className="flex flex-[1.6] flex-col border-t border-[#E6EEF7] pt-1" data-testid="ov-fund-stats" data-layout={hq ? "hq" : "unit"}>
             {statRows.map((row, i) => (
-              <div key={i} className={`grid flex-1 items-center gap-4 ${row.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+              <div key={i} className={`grid flex-1 items-center gap-4 ${hq ? "grid-cols-3" : "grid-cols-2"}`}>
                 {row}
               </div>
             ))}
