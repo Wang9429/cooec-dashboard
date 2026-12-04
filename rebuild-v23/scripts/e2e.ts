@@ -57,10 +57,11 @@ async function main() {
       const dueSummary = await text(page, "fund-due-summary");
       const fuDue = num(dueSummary?.replace(/^截至 [\d-]+ · /, "") ?? null) ?? "—";
       const tag = `${asof} · ${label}`;
-      check(`总览＝资金页 · ${tag} · 资金集中度`, ov.conc === fu.conc, `总览 ${ov.conc}%，资金页 ${fu.conc}%（${fu.concParts}）`);
+      if (org === "HQ") check(`总览＝资金页 · ${tag} · 资金集中度`, ov.conc != null && ov.conc === fu.conc, `总览 ${ov.conc}%，资金页 ${fu.conc}%（${fu.concParts}）`);
+      else check(`资金集中度 · ${tag} · 总览与资金页均不展示`, ov.conc == null && fu.conc == null && fu.concParts == null);
       check(`总览＝资金页 · ${tag} · 经营活动现金流净额`, ov.ocf === fu.ocf, `总览 ${ov.ocf}，资金页 ${fu.ocf} 万元`);
       check(`总览＝资金页 · ${tag} · 逾期未付款（全部企业）`, ov.due === fuDue, `总览 ${ov.due}，资金页 ${fuDue} 万元`);
-      if (asof === "2026-07-15") check(`截至日 · ${tag} · 集中度显示“—”（无当日余额）`, ov.conc === "—" && fu.conc === "—");
+      if (asof === "2026-07-15" && org === "HQ") check(`截至日 · ${tag} · 集中度显示“—”（无当日余额）`, ov.conc === "—" && fu.conc === "—");
     }
   }
 
@@ -160,22 +161,157 @@ async function main() {
     check("展示清理 · 资金页各页签、下钻、总览资金卡片无合成补充／限额配置／资金单据口径／缺失类别／法人等字样", hits.length === 0, hits.join("；") || `${views.length + 4} 个视图`);
   }
 
-  /* 资金集中度：海工整体，切换组织不变，79.03%，存款与限额 */
+  /* 资金集中度：只在管理组织为海油工程总部时展示（含下级、仅本级相同）；下级单位整块不渲染 */
   {
-    const seen = new Set<string>();
-    for (const [org, sub] of [["HQ", "1"], ["HQ", "0"], ["ORG-A", "1"], ["ORG-A1", "1"], ["ORG-OV", "1"], ["ORG-G", "1"]]) {
-      await open(page, `/funds/?org=${org}&sub=${sub}&asof=2026-11-13`);
-      seen.add(`${await text(page, "fund-conc-rate")}|${await text(page, "fund-conc-parts")}`);
+    const PLACEHOLDERS = ["资金集中度", "仅总部展示", "公司整体", "海工整体", "不适用"];
+    const ovState = async () =>
+      page.evaluate(function () {
+        const card = document.querySelector('[data-testid="ov-funds"]') as HTMLElement;
+        const stats = card.querySelector('[data-testid="ov-fund-stats"]') as HTMLElement;
+        const rows = [...stats.children].map((r) => r.children.length);
+        const widths = [...stats.children].map((r) => [...r.children].map((c) => Math.round((c as HTMLElement).getBoundingClientRect().width)));
+        return {
+          text: card.innerText.replace(/\s+/g, " "),
+          layout: stats.dataset.layout,
+          rows,
+          widths,
+          height: Math.round(card.getBoundingClientRect().height),
+          finance: !!card.querySelector('[data-testid="ov-fund-finance"]'),
+          others: [...document.querySelectorAll('[data-testid="overview-page"] > section')].map((x) => {
+            const r = x.getBoundingClientRect();
+            return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+          }),
+        };
+      });
+    const fuState = async () =>
+      page.evaluate(function () {
+        const row = document.querySelector('[data-testid="fund-row2"]') as HTMLElement;
+        const cards = [...row.querySelectorAll("h2")].map((h) => {
+          const c = h.closest("div.rounded-xl") as HTMLElement;
+          const r = c.getBoundingClientRect();
+          return { title: h.innerText.trim(), w: Math.round(r.width), h: Math.round(r.height) };
+        });
+        return {
+          cards,
+          main: (document.querySelector("main") as HTMLElement).innerText.replace(/\s+/g, " "),
+          metrics: (document.querySelector('[data-testid="fund-metrics"]') as HTMLElement).getBoundingClientRect().height,
+        };
+      });
+    const pickOrg = async (label: string) => {
+      await page.click('[data-slot="select-trigger"][aria-label="管理组织"]');
+      await new Promise((r) => setTimeout(r, 300));
+      await page.evaluate(function (t: string) {
+        const o = [...document.querySelectorAll('[role="option"]')].find((x) => (x as HTMLElement).innerText.trim() === t);
+        (o as HTMLElement | undefined)?.click();
+      }, label);
+      await new Promise((r) => setTimeout(r, 500));
+    };
+
+    const hqOv: Record<string, Awaited<ReturnType<typeof ovState>>> = {};
+    for (const sub of ["1", "0"]) {
+      await open(page, `/overview/?org=HQ&sub=${sub}&asof=2026-11-13`);
+      const o = await ovState();
+      hqOv[sub] = o;
+      await open(page, `/funds/?org=HQ&sub=${sub}&asof=2026-11-13`);
+      const f = await fuState();
+      const rate = await text(page, "fund-conc-rate");
+      const parts = await text(page, "fund-conc-parts");
+      check(
+        `资金集中度 · 总部${sub === "1" ? "含下级" : "仅本级"} · 总览显示资金集中度 79.03 %，第二行三项、第三行两项等宽`,
+        o.text.includes("资金集中度 79.03 %") && o.layout === "hq" && o.rows.join("") === "32" && new Set(o.widths[1]).size === 1,
+        `${o.rows.join("/")}，第三行宽 ${o.widths[1].join("／")}px`,
+      );
+      check(
+        `资金集中度 · 总部${sub === "1" ? "含下级" : "仅本级"} · 资金页五张卡片，集中度 79.03%、进度条、财务公司存款 158,060.00 万元、存款限额 200,000.00 万元`,
+        f.cards.map((c) => c.title).join("|") === "资金概况|资金集中度|经营情况|资产规模|经营现金流" &&
+          rate === "79.03" &&
+          parts === "财务公司存款 158,060.00 万元 存款限额 200,000.00 万元",
+        `${rate}；${parts}`,
+      );
     }
-    const [only] = [...seen];
-    check(
-      "资金集中度 · 6 个管理组织下均为海工整体 79.03%，财务公司存款 158,060.00、存款限额 200,000.00",
-      seen.size === 1 && only.startsWith("79.03|") && only.includes("158,060.00") && only.includes("200,000.00"),
-      [...seen].join(" ／ "),
-    );
-    await open(page, "/overview/?org=ORG-A&sub=1&asof=2026-11-13");
-    const ov = await text(page, "ov-fund-conc");
-    check("资金集中度 · 总览（所属单位A）同为 79.03%，只显示指标名称、数值和单位", ov === "资金集中度 79.03 %", ov ?? "");
+    {
+      await open(page, "/funds/?org=HQ&sub=1&asof=2026-06-30");
+      const hist = await text(page, "fund-conc-rate");
+      check("资金集中度 · 总部历史日期 2026-06-30 按当期限额计算，超过 100% 按实际显示", hist === "134.55", hist ?? "");
+    }
+
+    const SUBS: [string, string, string][] = [
+      ["所属单位A 含下级", "ORG-A", "1"],
+      ["所属单位A 仅本级", "ORG-A", "0"],
+      ["所属单位B", "ORG-B", "1"],
+      ["所属单位D", "ORG-D", "1"],
+      ["下属三级单位A1", "ORG-A1", "1"],
+      ["境外所属单位E", "ORG-E", "1"],
+      ["境外分支机构A2", "ORG-OV", "1"],
+      ["分公司H", "ORG-H", "0"],
+      ["所属单位D 历史日期 2026-06-30", "ORG-D", "1&asof=2026-06-30"],
+      ["所属单位A 历史日期 2026-03-31", "ORG-A", "1&asof=2026-03-31"],
+    ];
+    for (const [label, org, sub] of SUBS) {
+      const q = sub.includes("asof") ? `org=${org}&sub=${sub}` : `org=${org}&sub=${sub}&asof=2026-11-13`;
+      await open(page, `/overview/?${q}`);
+      const o = await ovState();
+      await open(page, `/funds/?${q}`);
+      const f = await fuState();
+      const ws = f.cards.map((c) => c.w);
+      const hs = f.cards.map((c) => c.h);
+      const ovHit = PLACEHOLDERS.filter((w) => o.text.includes(w));
+      const fuHit = PLACEHOLDERS.filter((w) => f.main.includes(w)).concat(f.main.includes("存款限额") ? ["存款限额"] : []);
+      check(
+        `资金集中度 · ${label} · 总览不展示，四项指标两行两列等宽，卡片高度与其余三张卡片位置不变`,
+        ovHit.length === 0 &&
+          o.layout === "unit" &&
+          o.rows.join("") === "22" &&
+          o.widths.every((r) => r[0] === r[1]) &&
+          o.height === hqOv["1"].height &&
+          o.others.filter((_, i) => i !== 1).join(";") === hqOv["1"].others.filter((_, i) => i !== 1).join(";"),
+        `${ovHit.join("、") || "无集中度字样"}；${o.widths.map((r) => r.join("／")).join("，")}px；资金卡片高 ${o.height}px`,
+      );
+      check(
+        `资金集中度 · ${label} · 资金页删除集中度卡片，其余四张等宽等高、顺序不变`,
+        fuHit.length === 0 &&
+          f.cards.map((c) => c.title).join("|") === "资金概况|经营情况|资产规模|经营现金流" &&
+          Math.max(...ws) - Math.min(...ws) <= 1 &&
+          new Set(hs).size === 1,
+        `${fuHit.join("、") || "无集中度字样"}；宽 ${ws.join("／")}px，高 ${hs.join("／")}px`,
+      );
+    }
+    {
+      await open(page, "/funds/?org=ORG-D&sub=1&asof=2026-11-13");
+      const legend = await page.$eval("main", (el) => (el as HTMLElement).innerText.includes("财务公司"));
+      await open(page, "/overview/?org=ORG-D&sub=1&asof=2026-11-13");
+      const fin = await text(page, "ov-fund-finance");
+      check("资金集中度 · 下级单位仍保留财务公司账户与账户分布中的财务公司分类", legend && fin === "财务公司 63.8% 10,700.00", fin ?? "");
+    }
+    {
+      await open(page, "/overview/?org=ORG-A&sub=1&asof=2026-11-13");
+      await page.reload({ waitUntil: "networkidle0" });
+      await new Promise((r) => setTimeout(r, 400));
+      const afterReload = (await ovState()).text.includes("资金集中度");
+      await pickOrg("海油工程总部");
+      const back = await ovState();
+      await pickOrg("下属单位A");
+      const away = await ovState();
+      check(
+        "资金集中度 · 总览：下级单位刷新后仍不展示；切回总部即恢复（无需刷新），再切到下级即隐藏",
+        !afterReload && back.text.includes("资金集中度 79.03 %") && back.layout === "hq" && !away.text.includes("资金集中度") && away.layout === "unit",
+        `${new URL(page.url()).searchParams.get("org")}`,
+      );
+      await open(page, "/funds/?org=ORG-A1&sub=1&asof=2026-11-13");
+      await page.reload({ waitUntil: "networkidle0" });
+      await new Promise((r) => setTimeout(r, 400));
+      const fReload = (await fuState()).cards.length;
+      await pickOrg("海油工程总部");
+      const fBack = await fuState();
+      const fRate = await text(page, "fund-conc-rate");
+      await pickOrg("下属三级单位A1");
+      const fAway = await fuState();
+      check(
+        "资金集中度 · 资金页：下级单位刷新后仍为四张卡片；切回总部恢复五张及 79.03%，再切到下级恢复四张",
+        fReload === 4 && fBack.cards.length === 5 && fRate === "79.03" && fAway.cards.length === 4 && fAway.metrics === fBack.metrics,
+        `${fReload} → ${fBack.cards.length} → ${fAway.cards.length}`,
+      );
+    }
   }
 
   /* 账户余额：各分类维度无缺失类别，图例合计与资金余额／范围小计一致；清单不横向溢出、行高一致 */
@@ -415,12 +551,12 @@ async function main() {
     );
     check(
       "出资人构成 · 深色扇区（主蓝）用白字，浅色扇区用深色字",
-      u.labels.find((l) => l.sector === "#2F6FE4")?.fill === "#fff" && u.labels.filter((l) => l.sector === "#74AEF5").every((l) => l.fill !== "#fff"),
+      u.labels.find((l) => l.sector === "#246BEE")?.fill === "#fff" && u.labels.filter((l) => l.sector === "#6FAEF4").every((l) => l.fill !== "#fff"),
       u.labels.map((l) => `${l.text} ${l.sector}→${l.fill}`).join("、"),
     );
     check(
-      "出资人构成 · 扇区使用蓝色系配色，最大出资人为主色 #2F6FE4",
-      u.arcs.length === 4 && u.arcs[0].endsWith(":#2F6FE4"),
+      "出资人构成 · 扇区使用宝蓝、海洋蓝、青绿、冰蓝配色，最大出资人为宝蓝 #246BEE",
+      u.arcs.length === 4 && u.arcs[0].endsWith(":#246BEE"),
       u.arcs.join("、"),
     );
     check(

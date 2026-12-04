@@ -1,8 +1,8 @@
 import { fmt } from "@/lib/format";
 import type { InvestorMix } from "@/lib/property";
 
-/** 出资人扇区配色：按出资比例从高到低依次取色，以页面主色蓝为首。 */
-const INVESTOR_COLORS = ["#2F6FE4", "#74AEF5", "#14A398", "#BDD3F3", "#E6B325", "#7A4EA3", "#5e6d82"];
+/** 出资人扇区配色：按出资比例从高到低依次取宝蓝、海洋蓝、青绿、冰蓝。 */
+export const INVESTOR_COLORS = ["#246BEE", "#6FAEF4", "#0FAAA5", "#A9C9F5", "#E6B325", "#7A4EA3", "#5e6d82"];
 const UNCOVERED = "#dfe6ef";
 
 const r2 = (v: number) => Math.round(100 * v) / 100;
@@ -87,11 +87,11 @@ const LAYOUT = {
     dot: "size-2.5 rounded-full min-[1800px]:size-3",
   },
   overview: {
-    box: "flex min-h-0 min-w-0 flex-1 items-center justify-center gap-6 min-[1440px]:gap-10 min-[1800px]:gap-14",
-    svg: "aspect-square h-full max-h-[300px] min-h-0 min-w-0 shrink",
+    box: "flex min-h-0 min-w-0 flex-1 items-center justify-center gap-8 min-[1440px]:gap-12 min-[1800px]:gap-16",
+    svg: "aspect-square h-[88%] max-h-[196px] min-h-0 min-w-0 shrink min-[1440px]:max-h-[232px] min-[1800px]:max-h-[292px]",
     legend:
-      "grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2.5 gap-y-3 text-[14px] text-ink-mid min-[1440px]:gap-y-4 min-[1440px]:text-[16px] min-[1800px]:gap-x-3 min-[1800px]:gap-y-5 min-[1800px]:text-[18px]",
-    dot: "size-2.5 rounded-full min-[1440px]:size-3 min-[1800px]:size-3.5",
+      "grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2.5 gap-y-3.5 text-[14px] text-[#34506E] min-[1440px]:gap-y-[18px] min-[1440px]:text-[15px] min-[1800px]:gap-x-3 min-[1800px]:gap-y-6 min-[1800px]:text-[17px]",
+    dot: "size-2.5 rounded-[3px] min-[1440px]:size-3 min-[1800px]:size-3.5",
   },
 };
 
@@ -141,7 +141,7 @@ export function InvestorDonut({
               const mid = s.key === "__uncovered" ? null : labelAngle(text, s.a0, s.a1);
               return (
                 <g key={s.key}>
-                  <path d={full ? arcPath(RING.cx, RING.cy, RING.r0, RING.r1, 0, 2 * Math.PI) : arcPath(RING.cx, RING.cy, RING.r0, RING.r1, s.a0, s.a1)} fill={s.color} data-full={full ? "1" : "0"} data-investor={s.label}>
+                  <path d={full ? arcPath(RING.cx, RING.cy, RING.r0, RING.r1, 0, 2 * Math.PI) : arcPath(RING.cx, RING.cy, RING.r0, RING.r1, s.a0, s.a1)} fill={s.color} stroke={full ? undefined : "#fff"} strokeWidth={full ? undefined : 1.5} strokeLinejoin="round" data-full={full ? "1" : "0"} data-investor={s.label}>
                     <title>{`${s.label} ${pct(s.percent)}`}</title>
                   </path>
                   {mid != null && (

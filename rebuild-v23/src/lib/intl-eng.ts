@@ -27,25 +27,21 @@ export function intlOrgSet(orgId: string, selfOnly: boolean, scopeSet: Set<strin
 
 export function intlRevenue(orgIds: string[], upto: string) {
   const set = new Set(orgIds);
-  const actual = sum(
-    db.intlRevenue.filter((r) => set.has(projectOrg(r.projectId)) && inYearTo(r.month, upto)),
-    (r) => r.amount,
-  );
+  const rows = db.intlRevenue.filter((r) => set.has(projectOrg(r.projectId)) && inYearTo(r.month, upto));
+  const actual = sum(rows, (r) => r.amount);
   const plans = db.intlRevPlans.filter((r) => set.has(r.orgId) && inYearTo(r.month, upto));
   const plan = plans.length ? sum(plans, (r) => r.amount) : null;
-  return { actual, plan, rate: plan == null || plan === 0 ? null : (actual / plan) * 100 };
+  return { actual, plan, records: rows.length, rate: plan == null || plan === 0 ? null : (actual / plan) * 100 };
 }
 
 export function intlAward(orgIds: string[], upto: string) {
   const set = new Set(orgIds);
   const year = Number(upto.slice(0, 4));
-  const actual = sum(
-    db.intlAwards.filter((r) => set.has(projectOrg(r.projectId)) && inYearTo(r.month, upto)),
-    (r) => r.amount,
-  );
+  const rows = db.intlAwards.filter((r) => set.has(projectOrg(r.projectId)) && inYearTo(r.month, upto));
+  const actual = sum(rows, (r) => r.amount);
   const targets = db.intlAwardTargets.filter((r) => set.has(r.orgId) && r.year === year);
   const target = targets.length ? sum(targets, (r) => r.amount) : null;
-  return { actual, target, rate: target == null || target === 0 ? null : (actual / target) * 100 };
+  return { actual, target, records: rows.length, rate: target == null || target === 0 ? null : (actual / target) * 100 };
 }
 
 export function pmProjectsOf(orgIds: string[]) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChartColumnIncreasing, Globe, Network, WalletCards, type LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { fmt, fmtWan, toWan } from "@/lib/format";
 import {
@@ -25,7 +25,7 @@ import {
   ratio,
 } from "@/lib/investment";
 import type { Metric } from "@/lib/metric";
-import { monthEnd, reportScope, scopeOrgIds, scopeParams } from "@/lib/org";
+import { isHeadquarters, monthEnd, reportScope, scopeOrgIds, scopeParams } from "@/lib/org";
 import { investorMix } from "@/lib/property";
 import { useScope } from "@/lib/scope";
 import { NavLink } from "./app-shell";
@@ -33,38 +33,68 @@ import { InvestorDonut } from "./investor-donut";
 
 const OV_CSS = `
 .ov-page {
-  --ov-title: 16px; --ov-hero: 34px; --ov-rate: 28px; --ov-aux: 18px;
-  --ov-label: 13px; --ov-meta: 12px; --ov-unit: 13px; --ov-tick: 11px; --ov-bar-label: 12px;
-  --ov-ring: 112px; --ov-bar: 14px; --ov-vbar: 40px; --ov-strip: 64px; --ov-icon: 36px;
-  --ov-pad-x: 16px; --ov-pad-y: 10px;
-  --ov-body: 10px; --ov-metric-gap: 18px;
-  --ov-rate-gap: 18px; --ov-bar-gap: 14px; --ov-cat: 36px; --ov-head: 28px;
+  --ov-title: 17px; --ov-hero: 34px; --ov-rate: 30px; --ov-aux: 21px;
+  --ov-label: 14px; --ov-meta: 13px; --ov-unit: 13px; --ov-tick: 12px; --ov-bar-label: 13px;
+  --ov-ring: 112px; --ov-bar: 14px; --ov-vbar: 40px; --ov-icon: 28px; --ov-btn: 26px;
+  --ov-pad-x: 18px; --ov-pad-y: 12px;
+  --ov-body: 10px; --ov-bar-gap: 12px; --ov-cat: 30px; --ov-head: 28px; --ov-cat-font: 13px;
 }
 @media (min-width: 1440px) {
   .ov-page {
-    --ov-title: 17px; --ov-hero: 42px; --ov-rate: 34px; --ov-aux: 24px;
-    --ov-label: 14px; --ov-meta: 13px; --ov-unit: 14px; --ov-tick: 12px; --ov-bar-label: 13px;
-    --ov-ring: 148px; --ov-bar: 18px; --ov-vbar: 52px; --ov-strip: 76px; --ov-icon: 40px;
-    --ov-pad-x: 18px; --ov-pad-y: 14px;
-    --ov-body: 16px; --ov-metric-gap: 22px;
-    --ov-rate-gap: 22px; --ov-bar-gap: 16px;
+    --ov-title: 18px; --ov-hero: 40px; --ov-rate: 34px; --ov-aux: 24px;
+    --ov-label: 15px; --ov-meta: 13px; --ov-unit: 14px; --ov-tick: 12px; --ov-bar-label: 14px;
+    --ov-ring: 144px; --ov-bar: 18px; --ov-vbar: 50px; --ov-icon: 30px; --ov-btn: 28px;
+    --ov-pad-x: 22px; --ov-pad-y: 16px;
+    --ov-body: 14px; --ov-bar-gap: 18px; --ov-cat-font: 14px;
   }
 }
 @media (min-width: 1800px) {
   .ov-page {
-    --ov-title: 19px; --ov-hero: 52px; --ov-rate: 40px; --ov-aux: 28px;
-    --ov-label: 15px; --ov-meta: 14px; --ov-unit: 15px; --ov-tick: 13px; --ov-bar-label: 14px;
-    --ov-ring: 180px; --ov-bar: 22px; --ov-vbar: 64px; --ov-strip: 84px; --ov-icon: 44px;
-    --ov-pad-x: 24px; --ov-pad-y: 16px;
-    --ov-body: 20px; --ov-metric-gap: 28px;
-    --ov-rate-gap: 28px; --ov-bar-gap: 18px; --ov-cat: 40px;
+    --ov-title: 20px; --ov-hero: 50px; --ov-rate: 42px; --ov-aux: 29px;
+    --ov-label: 16px; --ov-meta: 15px; --ov-unit: 16px; --ov-tick: 13px; --ov-bar-label: 15px;
+    --ov-ring: 184px; --ov-bar: 22px; --ov-vbar: 62px; --ov-icon: 34px; --ov-btn: 32px;
+    --ov-pad-x: 28px; --ov-pad-y: 20px;
+    --ov-body: 18px; --ov-bar-gap: 24px; --ov-cat: 36px; --ov-cat-font: 16px;
   }
 }
+.ov-card {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 62%, #f6faff 100%);
+  border: 1px solid #dfeaf5;
+  box-shadow: 0 1px 2px rgba(17, 46, 80, 0.04), 0 6px 20px rgba(17, 46, 80, 0.06);
+}
+.ov-card-accent {
+  background: linear-gradient(90deg, #246bee 0%, #4096f3 38%, #0faaa5 72%, rgba(15, 170, 165, 0) 100%);
+}
+.ov-icon {
+  background: linear-gradient(135deg, #eaf2ff 0%, #e2f5f4 100%);
+  box-shadow: inset 0 0 0 1px #d6e5f8;
+}
+.ov-view {
+  border: 1px solid #d5e3f8;
+  background: #f1f6fe;
+  color: #246bee;
+}
+.ov-view:hover {
+  border-color: #b4cdf4;
+  background: #e3edfd;
+}
+.ov-view:hover .ov-view-arrow { transform: translateX(2px); }
 `;
 
-const NUM_FONT: CSSProperties = { fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fontWeight: 500 };
-const MUTED = "#C7D5E8";
-const BLUE = "#2563EB";
+const NUM_FONT: CSSProperties = {
+  fontFamily: 'Inter, "DIN Alternate", Bahnschrift, Roboto, "Helvetica Neue", Arial, sans-serif',
+  fontWeight: 600,
+  letterSpacing: "-0.01em",
+};
+const DEEP = "#112E50";
+const TECH = "#246BEE";
+const OCEAN = "#4096F3";
+const TEAL = "#0FAAA5";
+const EMPTY = "#A3B3C6";
+const PLAN_FILL = "linear-gradient(90deg, #CADDF8 0%, #A9C9F5 100%)";
+const ACTUAL_FILL = `linear-gradient(90deg, ${OCEAN} 0%, ${TECH} 100%)`;
+const PLAN_COL = "linear-gradient(180deg, #C4D9F8 0%, #A9C9F5 100%)";
+const ACTUAL_COL = `linear-gradient(180deg, ${OCEAN} 0%, ${TECH} 100%)`;
 
 function metricText(m: Metric, compact: boolean) {
   if (m.value == null) return { text: "—", hint: m.statusText || "未取得" };
@@ -90,13 +120,17 @@ function tick(v: number) {
 const wan = (v: number | null) => (v == null ? null : v / 1e4);
 
 function Num({ value, unit, color, size }: { value: string; unit?: string; color: string; size: string }) {
+  const empty = value === "—";
   return (
-    <div className="flex items-baseline gap-1 whitespace-nowrap">
-      <span className="num leading-none tracking-tight" style={{ ...NUM_FONT, fontSize: size, color }}>
+    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+      <span
+        className="num leading-none"
+        style={{ ...NUM_FONT, ...(empty ? { fontWeight: 400 } : {}), fontSize: size, color: empty ? EMPTY : color }}
+      >
         {value}
       </span>
-      {unit && value !== "—" ? (
-        <span className="leading-none font-medium text-ink-2" style={{ fontSize: "var(--ov-unit)" }}>
+      {unit && !empty ? (
+        <span className="leading-none font-medium text-[#6B819A]" style={{ fontSize: "var(--ov-unit)" }}>
           {unit}
         </span>
       ) : null}
@@ -106,71 +140,75 @@ function Num({ value, unit, color, size }: { value: string; unit?: string; color
 
 function Card({
   title,
+  icon: Icon,
   when,
   href,
   rebuilt,
   testId,
-  bodyGap,
   children,
 }: {
   title: string;
+  icon: LucideIcon;
   when?: string;
   href: string;
   rebuilt: boolean;
   testId: string;
-  bodyGap?: string;
   children: ReactNode;
 }) {
   return (
     <section
-      className="flex h-full min-h-0 flex-col rounded-xl border border-line bg-white shadow-card"
+      className="ov-card relative flex h-full min-h-0 flex-col overflow-hidden rounded-[14px]"
       style={{ padding: "var(--ov-pad-y) var(--ov-pad-x)" }}
       data-testid={testId}
     >
+      <span aria-hidden className="ov-card-accent pointer-events-none absolute inset-x-0 top-0 h-[3px]" />
       <div className="flex items-center justify-between gap-3">
-        <h2
-          className="flex items-center gap-2 leading-none font-semibold text-ink"
-          style={{ fontSize: "var(--ov-title)" }}
-        >
-          <span className="h-4 w-1 rounded-full bg-brand" />
+        <h2 className="flex items-center gap-2.5 leading-none font-semibold" style={{ fontSize: "var(--ov-title)", color: DEEP }}>
+          <span
+            className="ov-icon grid shrink-0 place-items-center rounded-[9px]"
+            style={{ width: "var(--ov-icon)", height: "var(--ov-icon)", color: TECH }}
+          >
+            <Icon className="size-[58%]" strokeWidth={1.8} aria-hidden />
+          </span>
           {title}
         </h2>
-        <span
-          className="flex items-center gap-3 whitespace-nowrap text-ink-3"
-          style={{ fontSize: "var(--ov-meta)" }}
-        >
+        <span className="flex items-center gap-3 whitespace-nowrap text-[#7D90A8]" style={{ fontSize: "var(--ov-meta)" }}>
           {when ? <span>{when}</span> : null}
           <NavLink
             href={href}
             rebuilt={rebuilt}
-            className="inline-flex items-center gap-0.5 text-ink-2 hover:text-brand"
+            className="ov-view inline-flex items-center gap-1 rounded-full px-3 leading-none font-medium transition-colors"
+            style={{ height: "var(--ov-btn)" }}
           >
             查看
-            <ArrowRight className="size-3.5" aria-hidden />
+            <ArrowRight className="ov-view-arrow size-3.5 transition-transform" aria-hidden />
           </NavLink>
         </span>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col" style={{ marginTop: bodyGap ?? "var(--ov-body)" }}>
+      <div className="flex min-h-0 flex-1 flex-col" style={{ marginTop: "var(--ov-body)" }}>
         {children}
       </div>
     </section>
   );
 }
 
-function HBar({ label, value, max, color }: { label: string; value: number | null; max: number; color: string }) {
+function HBar({ label, value, max, fill }: { label: string; value: number | null; max: number; fill: string }) {
   const w = value == null || max <= 0 ? 0 : Math.max(0, Math.min(100, (value / max) * 100));
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
+        <span className="text-[#526B85]" style={{ fontSize: "var(--ov-label)" }}>
           {label}
         </span>
-        <span className="num font-medium whitespace-nowrap text-ink" style={{ fontSize: "var(--ov-label)" }}>
-          {value == null ? "—" : tick(value)}
+        <span
+          className="num whitespace-nowrap"
+          style={{ ...NUM_FONT, fontSize: "var(--ov-bar-label)", color: value == null ? EMPTY : DEEP }}
+        >
+          {value == null ? "—" : fmt(value, 2)}
         </span>
       </div>
-      <div className="mt-1.5 rounded-sm bg-panel" style={{ height: "var(--ov-bar)" }}>
-        <div className="h-full rounded-sm" style={{ width: `${w}%`, background: color }} data-width={w.toFixed(2)} />
+      <div className="mt-2 overflow-hidden rounded-full bg-[#EEF3FA]" style={{ height: "var(--ov-bar)" }}>
+        <div className="h-full rounded-full" style={{ width: `${w}%`, background: fill }} data-width={w.toFixed(2)} />
       </div>
     </div>
   );
@@ -179,12 +217,17 @@ function HBar({ label, value, max, color }: { label: string; value: number | nul
 function Axis({ max }: { max: number }) {
   const ticks = [0, max / 3, (2 * max) / 3, max];
   return (
-    <div className="mt-1">
-      <div className="relative h-4">
+    <div>
+      <div className="relative h-px bg-[#DCE6F2]">
+        {ticks.map((t) => (
+          <span key={t} className="absolute top-0 h-1.5 w-px bg-[#C9D6E6]" style={{ left: `${(t / max) * 100}%` }} />
+        ))}
+      </div>
+      <div className="relative mt-2 h-4">
         {ticks.map((t, i) => (
           <span
             key={t}
-            className={`num absolute top-0 whitespace-nowrap text-ink-3 ${i === 0 ? "left-0" : i === ticks.length - 1 ? "right-0" : "-translate-x-1/2"}`}
+            className={`num absolute top-0 whitespace-nowrap text-[#8396AD] ${i === 0 ? "left-0" : i === ticks.length - 1 ? "right-0" : "-translate-x-1/2"}`}
             style={{
               fontSize: "var(--ov-tick)",
               ...(i === 0 || i === ticks.length - 1 ? {} : { left: `${(t / max) * 100}%` }),
@@ -194,7 +237,7 @@ function Axis({ max }: { max: number }) {
           </span>
         ))}
       </div>
-      <div className="text-right text-ink-3" style={{ fontSize: "var(--ov-tick)" }}>
+      <div className="mt-1 text-right text-[#8396AD]" style={{ fontSize: "var(--ov-tick)" }}>
         金额单位：万元
       </div>
     </div>
@@ -227,32 +270,36 @@ function Ring({ parts }: { parts: { key: string; balance: number; color: string 
     a += sweep;
     return arc;
   });
+  const split = arcs.filter((p) => p.sweep > 0.001).length > 1;
   return (
     <svg viewBox="0 0 120 120" className="block h-full w-full" aria-hidden>
-      <circle cx="60" cy="60" r="46" fill="none" stroke="#E6EDF5" strokeWidth="14" />
+      <circle cx="60" cy="60" r="43" fill="none" stroke="#EEF3FA" strokeWidth="20" />
       {arcs.map((p) =>
         p.sweep > 0.001 ? (
           <path
             key={p.key}
-            d={arcPath(60, 60, 32, 52, p.a0, p.sweep >= 2 * Math.PI - 0.001 ? p.a0 + 2 * Math.PI : p.a1)}
+            d={arcPath(60, 60, 33, 53, p.a0, p.sweep >= 2 * Math.PI - 0.001 ? p.a0 + 2 * Math.PI : p.a1)}
             fill={p.color}
+            stroke={split ? "#fff" : undefined}
+            strokeWidth={split ? 1.2 : undefined}
+            strokeLinejoin="round"
           />
         ) : null,
       )}
-      <text x="60" y="56" textAnchor="middle" fill="#162F4D" fontSize="11" fontWeight="600">
+      <text x="60" y="57" textAnchor="middle" fill={DEEP} fontSize="10.5" fontWeight="600">
         账户余额
       </text>
-      <text x="60" y="72" textAnchor="middle" fill="#526983" fontSize="11">
+      <text x="60" y="71" textAnchor="middle" fill="#6B819A" fontSize="10">
         分布
       </text>
     </svg>
   );
 }
 
-function VBars({ items, max }: { items: { label: string; value: number | null; color: string }[]; max: number }) {
+function VBars({ items, max }: { items: { label: string; value: number | null; fill: string }[]; max: number }) {
   return (
     <div className="flex h-full min-h-0 w-full gap-1.5">
-      <div className="flex w-12 shrink-0 flex-col text-right">
+      <div className="flex w-11 shrink-0 flex-col text-right">
         <div className="shrink-0" style={{ height: "var(--ov-head)" }} />
         <div className="relative min-h-0 flex-1">
           {[
@@ -262,7 +309,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
           ].map((t) => (
             <span
               key={t.top}
-              className="num absolute right-0 -translate-y-1/2 leading-none whitespace-nowrap text-ink-3"
+              className="num absolute right-0 -translate-y-1/2 leading-none whitespace-nowrap text-[#94A6BB]"
               style={{ top: t.top, fontSize: "var(--ov-tick)" }}
             >
               {tick(t.value)}
@@ -274,9 +321,9 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="shrink-0" style={{ height: "var(--ov-head)" }} />
         <div className="relative min-h-0 flex-1">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-track" />
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-track" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-track" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-[#E6EDF6]" />
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-[#E6EDF6]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[#D5E0EE]" />
           <div className="absolute inset-0 flex items-stretch justify-center gap-3">
             {items.map((it) => {
               const ratioV = it.value == null || max <= 0 ? 0 : Math.max(0, it.value / max);
@@ -288,16 +335,22 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
                     style={{ width: "var(--ov-vbar)", height: `${h * 100}%`, minHeight: it.value === 0 ? 2 : undefined }}
                   >
                     <div
-                      className="num absolute left-1/2 -translate-x-1/2 font-medium whitespace-nowrap text-ink"
-                      style={{ bottom: "calc(100% + 10px)", fontSize: "var(--ov-bar-label)" }}
+                      className="num absolute left-1/2 -translate-x-1/2 whitespace-nowrap"
+                      style={{
+                        ...NUM_FONT,
+                        bottom: "calc(100% + 8px)",
+                        fontSize: "var(--ov-bar-label)",
+                        color: it.value == null ? EMPTY : "#33506F",
+                        ...(it.value == null ? { fontWeight: 400 } : {}),
+                      }}
                       data-bar-label={it.value == null ? "" : tick(it.value)}
                     >
                       {it.value == null ? "—" : tick(it.value)}
                     </div>
                     {it.value == null ? null : (
                       <div
-                        className="h-full w-full rounded-t-sm"
-                        style={{ background: it.color }}
+                        className="h-full w-full rounded-t-[6px]"
+                        style={{ background: it.fill }}
                         data-ratio={ratioV.toFixed(4)}
                       />
                     )}
@@ -311,8 +364,8 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
           {items.map((it) => (
             <div
               key={it.label}
-              className="flex min-w-0 flex-1 items-start justify-center text-center leading-4 text-ink-2"
-              style={{ fontSize: "var(--ov-label)" }}
+              className="flex min-w-0 flex-1 items-start justify-center pt-1 text-center leading-4 whitespace-nowrap text-[#526B85]"
+              style={{ fontSize: "var(--ov-cat-font)" }}
             >
               {it.label}
             </div>
@@ -325,7 +378,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <div className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
+    <div className="leading-tight text-[#526B85]" style={{ fontSize: "var(--ov-label)" }}>
       {children}
     </div>
   );
@@ -333,8 +386,55 @@ function Label({ children }: { children: ReactNode }) {
 
 function Meta({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
-    <div className="mt-1 text-ink-3" style={{ fontSize: "var(--ov-meta)" }} data-testid={testId}>
+    <div className="mt-1 text-[#8396AD]" style={{ fontSize: "var(--ov-meta)" }} data-testid={testId}>
       {children}
+    </div>
+  );
+}
+
+function Stat({ label, value, unit, testId }: { label: string; value: string; unit: string; testId: string }) {
+  return (
+    <div className="min-w-0" data-testid={testId}>
+      <Label>{label}</Label>
+      <div className="mt-1.5">
+        <Num value={value} unit={unit} color={DEEP} size="var(--ov-aux)" />
+      </div>
+    </div>
+  );
+}
+
+function IntlBlock({
+  label,
+  rate,
+  items,
+  max,
+  testId,
+  empty,
+}: {
+  label: string;
+  rate: number | null;
+  items: { label: string; value: number | null; fill: string }[];
+  max: number;
+  testId: string;
+  empty: boolean;
+}) {
+  return (
+    <div className="flex min-h-0 flex-col" data-testid={testId}>
+      <div className="shrink-0">
+        <Label>{label}</Label>
+        <div className="mt-1.5">
+          <Num value={rate == null ? "—" : fmt(rate, 2)} unit="%" color={TECH} size="var(--ov-rate)" />
+        </div>
+      </div>
+      <div className="mt-1 flex min-h-0 flex-1">
+        {empty ? (
+          <div className="flex flex-1 items-center justify-center text-[#A3B3C6]" style={{ fontSize: "var(--ov-label)" }}>
+            暂无数据
+          </div>
+        ) : (
+          <VBars max={max} items={items} />
+        )}
+      </div>
     </div>
   );
 }
@@ -345,7 +445,7 @@ export function OverviewPage() {
 
   /* 投资管理 */
   const ledger = investmentLedger(scope, "all");
-  const comp = metricText(investmentMetric(ledger, "comp"), true);
+  const comp = metricText(investmentMetric(ledger, "comp"), false);
   const count = metricText(investmentMetric(ledger, "count"), false);
   const guidance = investmentGuidance(ledger, scope.asOf);
   const compSum = investmentCompletion(ledger);
@@ -356,6 +456,7 @@ export function OverviewPage() {
   const invDate = investmentDataDate(scope.asOf);
 
   /* 资金管理 */
+  const hq = isHeadquarters(scope.orgId);
   const bal = balanceSummary(scope);
   const balMissing = bal.missing || bal.empty || bal.balance == null;
   const dist = distribution(accountRows(scopeOrgIds(scope), scope.asOf), "institution");
@@ -365,18 +466,44 @@ export function OverviewPage() {
       key,
       balance: balMissing ? null : (b?.balance ?? 0),
       share: balMissing ? null : (b?.share ?? 0),
-      color: key === "财务公司" ? "#0EA5A0" : BLUE,
+      color: key === "财务公司" ? TEAL : TECH,
     };
   });
   const rs = reportScope(scope);
   const profit: ReportMetric | null = rs ? reportMetric("totalProfit", rs) : null;
   const lev: ReportMetric | null = rs ? reportMetric("lev", rs) : null;
   const ocf = operatingCashFlow(scope);
-  const conc = concentration(scope.asOf);
+  const conc = hq ? concentration(scope.asOf) : null;
   const cover = payableCoverage(scope.asOf);
   const due = cover.covered ? overdueSummary(overdueRows(scopeOrgIds(scope), scope.asOf), "all") : null;
   const dueText = cover.covered && due ? (due.missingFx > 0 ? "—" : fmtWan(toWan(due.total))) : "—";
   const wanText = (m: ReportMetric | null) => (m?.value == null ? "—" : fmtWan(m.value));
+  const stats = {
+    profit: <Stat key="profit" label="利润总额" value={wanText(profit)} unit="万元" testId="ov-fund-profit" />,
+    lev: <Stat key="lev" label="资产负债率" value={lev?.value == null ? "—" : fmt(lev.value, 2)} unit="%" testId="ov-fund-lev" />,
+    ocf: (
+      <Stat
+        key="ocf"
+        label="经营活动现金流净额"
+        value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))}
+        unit="万元"
+        testId="ov-fund-ocf"
+      />
+    ),
+    conc: conc ? (
+      <Stat key="conc" label="资金集中度" value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" testId="ov-fund-conc" />
+    ) : null,
+    due: <Stat key="due" label="逾期未付款" value={dueText} unit="万元" testId="ov-fund-due" />,
+  };
+  const statRows = hq
+    ? [
+        [stats.profit, stats.lev, stats.ocf],
+        [stats.conc, stats.due],
+      ]
+    : [
+        [stats.profit, stats.lev],
+        [stats.ocf, stats.due],
+      ];
 
   /* 国际化业务 */
   const revMonth = intlRevenueMonth(scope.asOf);
@@ -409,83 +536,74 @@ export function OverviewPage() {
 
   return (
     <div
-      className="ov-page grid h-full min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-2 lg:grid-rows-2"
+      className="ov-page grid h-full min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-2 lg:grid-rows-2 min-[1800px]:gap-5"
       data-testid="overview-page"
     >
       <style>{OV_CSS}</style>
 
       <Card
         title="投资管理"
+        icon={ChartColumnIncreasing}
         when={invDate ? `截至 ${invDate}` : "未取得完成投资"}
         href={link("/investment/")}
         rebuilt={false}
         testId="ov-invest"
       >
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(140px,0.72fr)_minmax(0,1.28fr)] items-stretch">
-          <div className="flex flex-col pr-4" style={{ gap: "var(--ov-metric-gap)" }}>
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] items-stretch">
+          <div className="flex min-w-0 flex-col justify-evenly pr-5">
             <div data-testid="ov-inv-comp">
               <Label>本年累计完成投资</Label>
-              <div className="mt-1">
-                <Num value={comp.text} unit="万元" color="#162F4D" size="var(--ov-hero)" />
+              <div className="mt-2">
+                <Num value={comp.text} unit="万元" color={DEEP} size="var(--ov-hero)" />
               </div>
               {comp.hint ? <Meta>{comp.hint}</Meta> : null}
             </div>
             <div data-testid="ov-inv-count">
               <Label>年度计划项目数</Label>
-              <div className="mt-1">
-                <Num value={count.text} unit="个" color="#162F4D" size="var(--ov-hero)" />
+              <div className="mt-2">
+                <Num value={count.text} unit="个" color={DEEP} size="var(--ov-hero)" />
               </div>
               {count.hint ? <Meta>{count.hint}</Meta> : null}
             </div>
           </div>
-          <div className="flex min-h-0 flex-col border-l border-track pl-4">
-            <div className="flex items-baseline justify-between gap-2" data-testid="ov-inv-rate">
-              <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
-                年度计划执行率
-              </span>
-              <Num value={invRate == null ? "—" : fmt(invRate, 2)} unit="%" color={BLUE} size="var(--ov-rate)" />
+          <div className="flex min-h-0 min-w-0 flex-col border-l border-[#E6EEF7] pl-5">
+            <div data-testid="ov-inv-rate">
+              <Label>年度计划执行率</Label>
+              <div className="mt-2">
+                <Num value={invRate == null ? "—" : fmt(invRate, 2)} unit="%" color={TECH} size="var(--ov-rate)" />
+              </div>
             </div>
-            <div className="flex flex-col" style={{ marginTop: "var(--ov-rate-gap)", gap: "var(--ov-bar-gap)" }}>
-              <HBar label="年度指导计划额" value={guideWan} max={invMax} color={MUTED} />
-              <HBar label="本年累计完成投资" value={compWan} max={invMax} color={BLUE} />
+            <div className="flex min-h-0 flex-1 flex-col justify-center" style={{ gap: "var(--ov-bar-gap)", paddingTop: "var(--ov-bar-gap)" }}>
+              <HBar label="年度指导计划额" value={guideWan} max={invMax} fill={PLAN_FILL} />
+              <HBar label="本年累计完成投资" value={compWan} max={invMax} fill={ACTUAL_FILL} />
               <Axis max={invMax} />
             </div>
           </div>
         </div>
       </Card>
 
-      <Card
-        title="资金管理"
-        href={link("/funds/")}
-        rebuilt
-        testId="ov-funds"
-      >
+      <Card title="资金管理" icon={WalletCards} href={link("/funds/")} rebuilt testId="ov-funds">
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex flex-[1.3] items-center gap-4 pb-2">
+          <div className="flex flex-[1.25] items-center gap-4 pb-3">
             <div className="min-w-0 shrink-0" data-testid="ov-fund-bal">
               <Label>资金余额</Label>
-              <div className="mt-1">
-                <Num
-                  value={bal.balance == null ? "—" : fmtWan(toWan(bal.balance))}
-                  unit="万元"
-                  color="#162F4D"
-                  size="var(--ov-hero)"
-                />
+              <div className="mt-2">
+                <Num value={bal.balance == null ? "—" : fmtWan(toWan(bal.balance))} unit="万元" color={DEEP} size="var(--ov-hero)" />
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-4">
-              <div className="w-fit space-y-1">
+            <div className="ml-auto flex items-center gap-5">
+              <div className="w-fit space-y-2.5">
                 {parts.map((p) => (
                   <div
                     key={p.key}
-                    className="grid grid-cols-[auto_4.75rem_3.4rem_auto] items-center gap-x-2.5"
+                    className="grid grid-cols-[auto_4.6rem_3.2rem_auto] items-center gap-x-2.5"
                     style={{ fontSize: "var(--ov-label)" }}
                     data-testid={p.key === "商业银行" ? "ov-fund-bank" : "ov-fund-finance"}
                   >
-                    <span className="size-2 rounded-full" style={{ background: p.color }} />
-                    <span className="text-ink-2">{p.key}</span>
-                    <span className="num text-ink-2">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
-                    <span className="num font-medium whitespace-nowrap text-ink">
+                    <span className="size-2.5 rounded-[3px]" style={{ background: p.color }} />
+                    <span className="text-[#526B85]">{p.key}</span>
+                    <span className="num text-right text-[#526B85]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
+                    <span className="num text-right font-semibold whitespace-nowrap" style={{ color: DEEP }}>
                       {p.balance == null ? "—" : fmtWan(toWan(p.balance))}
                     </span>
                   </div>
@@ -493,7 +611,7 @@ export function OverviewPage() {
               </div>
               <div className="shrink-0" style={{ width: "var(--ov-ring)", height: "var(--ov-ring)" }} data-testid="ov-fund-ring">
                 {balMissing ? (
-                  <div className="flex h-full items-center justify-center text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
+                  <div className="flex h-full items-center justify-center text-[#A3B3C6]" style={{ fontSize: "var(--ov-meta)" }}>
                     未取得
                   </div>
                 ) : (
@@ -506,105 +624,57 @@ export function OverviewPage() {
               </div>
             </div>
           </div>
-          <div className="flex flex-1 items-center border-t border-track py-2">
-            <div className="grid w-full grid-cols-3 gap-3">
-              <div data-testid="ov-fund-profit">
-                <Label>利润总额</Label>
-                <div className="mt-1">
-                  <Num value={wanText(profit)} unit="万元" color="#162F4D" size="var(--ov-aux)" />
-                </div>
+          <div className="flex flex-[1.6] flex-col border-t border-[#E6EEF7] pt-1" data-testid="ov-fund-stats" data-layout={hq ? "hq" : "unit"}>
+            {statRows.map((row, i) => (
+              <div key={i} className={`grid flex-1 items-center gap-4 ${row.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+                {row}
               </div>
-              <div data-testid="ov-fund-lev">
-                <Label>资产负债率</Label>
-                <div className="mt-1">
-                  <Num
-                    value={lev?.value == null ? "—" : fmt(lev.value, 2)}
-                    unit="%"
-                    color="#162F4D"
-                    size="var(--ov-aux)"
-                  />
-                </div>
-              </div>
-              <div data-testid="ov-fund-ocf">
-                <Label>经营活动现金流净额</Label>
-                <div className="mt-1">
-                  <Num value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))} unit="万元" color="#162F4D" size="var(--ov-aux)" />
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-1 items-center border-t border-track pt-2">
-            <div className="grid w-full grid-cols-3 gap-3">
-              <div data-testid="ov-fund-conc">
-                <Label>资金集中度</Label>
-                <div className="mt-1">
-                  <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#162F4D" size="var(--ov-aux)" />
-                </div>
-              </div>
-              <div data-testid="ov-fund-due">
-                <Label>逾期未付款</Label>
-                <div className="mt-1">
-                  <Num value={dueText} unit="万元" color="#162F4D" size="var(--ov-aux)" />
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </Card>
 
-      <Card title="国际化业务" when={intlWhen} href={link("/international-business/")} rebuilt={false} testId="ov-intl">
-        <div className="mb-1 flex items-center justify-end gap-3 text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-sm" style={{ background: MUTED }} />
+      <Card title="国际化业务" icon={Globe} when={intlWhen} href={link("/international-business/")} rebuilt={false} testId="ov-intl">
+        <div className="-mt-1 mb-1 flex items-center justify-end gap-4 text-[#7D90A8]" style={{ fontSize: "var(--ov-meta)" }}>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px]" style={{ background: PLAN_COL }} />
             计划 / 目标
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-sm" style={{ background: BLUE }} />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px]" style={{ background: ACTUAL_COL }} />
             实际
           </span>
-          <span>单位：万元</span>
+          <span className="border-l border-[#DFEAF5] pl-4">单位：万元</span>
         </div>
-        <div className="grid min-h-0 flex-1 grid-cols-2 gap-5">
-          <div className="flex min-h-0 flex-col" data-testid="ov-intl-rev">
-            <div className="shrink-0">
-              <Label>收入计划完成率</Label>
-              <div className="mt-0.5">
-                <Num value={revRate == null ? "—" : fmt(revRate, 2)} unit="%" color={BLUE} size="var(--ov-rate)" />
-              </div>
-            </div>
-            <div className="mt-1 flex min-h-0 flex-1">
-              <VBars
-                max={intlMax}
-                items={[
-                  { label: "同期累计收入计划", value: revPlan, color: MUTED },
-                  { label: "累计收入", value: revActual, color: BLUE },
-                ]}
-              />
-            </div>
-          </div>
-          <div className="flex min-h-0 flex-col" data-testid="ov-intl-award">
-            <div className="shrink-0">
-              <Label>承揽计划完成率</Label>
-              <div className="mt-0.5">
-                <Num value={awardRate == null ? "—" : fmt(awardRate, 2)} unit="%" color={BLUE} size="var(--ov-rate)" />
-              </div>
-            </div>
-            <div className="mt-1 flex min-h-0 flex-1">
-              <VBars
-                max={intlMax}
-                items={[
-                  { label: "年度承揽目标", value: awardTarget, color: MUTED },
-                  { label: "累计承揽额", value: awardActual, color: BLUE },
-                ]}
-              />
-            </div>
-          </div>
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">
+          <IntlBlock
+            label="收入计划完成率"
+            rate={revRate}
+            max={intlMax}
+            testId="ov-intl-rev"
+            empty={revPlan == null && !(revMonth && rev.records > 0)}
+            items={[
+              { label: "同期累计收入计划", value: revPlan, fill: PLAN_COL },
+              { label: "累计收入", value: revActual, fill: ACTUAL_COL },
+            ]}
+          />
+          <IntlBlock
+            label="承揽计划完成率"
+            rate={awardRate}
+            max={intlMax}
+            testId="ov-intl-award"
+            empty={awardTarget == null && !(awardMonth && award.records > 0)}
+            items={[
+              { label: "年度承揽目标", value: awardTarget, fill: PLAN_COL },
+              { label: "累计承揽额", value: awardActual, fill: ACTUAL_COL },
+            ]}
+          />
         </div>
       </Card>
 
-      <Card title="产权管理" href={link("/property-rights/")} rebuilt testId="ov-prop">
+      <Card title="产权管理" icon={Network} href={link("/property-rights/")} rebuilt testId="ov-prop">
         <div className="flex min-h-0 flex-1 flex-col" data-testid="ov-prop-investors">
-          <div className="shrink-0 font-medium text-ink-mid" style={{ fontSize: "var(--ov-label)" }}>
+          <div className="shrink-0 font-medium text-[#34506E]" style={{ fontSize: "var(--ov-label)" }}>
             出资人构成
           </div>
           <div className="flex min-h-0 flex-1 py-2">

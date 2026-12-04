@@ -25,6 +25,13 @@ if (process.argv.includes("--acceptance"))
     ["overview", "org=ORG-D&sub=1&asof=2026-11-13", "overview-orgD"],
     ["funds", "org=HQ&sub=1&asof=2026-11-13&ftab=flow&fspan=month", "funds-flow"],
     ["funds", "org=HQ&sub=1&asof=2026-11-13&ftab=due", "funds-due"],
+    ["overview", "org=HQ&sub=0&asof=2026-11-13", "overview-hq-self"],
+    ["overview", "org=ORG-A1&sub=1&asof=2026-11-13", "overview-orgA1"],
+    ["overview", "org=ORG-E&sub=1&asof=2026-11-13", "overview-orgE"],
+    ["funds", "org=HQ&sub=0&asof=2026-11-13", "funds-hq-self"],
+    ["funds", "org=ORG-A&sub=1&asof=2026-11-13", "funds-orgA"],
+    ["funds", "org=ORG-D&sub=1&asof=2026-11-13", "funds-orgD"],
+    ["funds", "org=ORG-A1&sub=1&asof=2026-11-13", "funds-orgA1"],
   );
 
 async function main() {
