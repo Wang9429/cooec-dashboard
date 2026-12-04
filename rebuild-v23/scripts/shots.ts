@@ -1,6 +1,6 @@
 /**
- * 页面截图：npx tsx scripts/shots.ts --out=dir [--base=http://127.0.0.1:4180] [--sizes=1440x900] [--full]
- * 每页一张，文件名 <page>-<W>x<H>.png
+ * 页面截图：npx tsx scripts/shots.ts --out=dir [--base=http://127.0.0.1:4180] [--sizes=1440x900] [--full] [--acceptance]
+ * 每页一张，文件名 <page>-<W>x<H>.png；--acceptance 另加总览不同单位、资金三个页签等验收状态
  */
 import puppeteer from "puppeteer-core";
 import { mkdirSync } from "node:fs";
@@ -12,13 +12,20 @@ const OUT = arg("out", "/tmp/shots");
 const SIZES = arg("sizes", "1440x900").split(",").map((s) => s.split("x").map(Number) as [number, number]);
 const FULL = process.argv.includes("--full");
 const ONLY = arg("pages");
-const PAGES: [string, string][] = [
+const PAGES: [string, string, string?][] = [
   ["overview", "org=HQ&sub=1&asof=2026-11-13"],
   ["investment", "org=HQ&sub=1&asof=2026-11-13"],
   ["funds", "org=HQ&sub=1&asof=2026-11-13"],
   ["property-rights", "org=HQ&sub=1&asof=2026-11-13"],
   ["international-business", "org=HQ&sub=1&asof=2026-11-13"],
 ];
+if (process.argv.includes("--acceptance"))
+  PAGES.push(
+    ["overview", "org=ORG-A&sub=1&asof=2026-11-13", "overview-orgA"],
+    ["overview", "org=ORG-D&sub=1&asof=2026-11-13", "overview-orgD"],
+    ["funds", "org=HQ&sub=1&asof=2026-11-13&ftab=flow&fspan=month", "funds-flow"],
+    ["funds", "org=HQ&sub=1&asof=2026-11-13&ftab=due", "funds-due"],
+  );
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
@@ -26,15 +33,15 @@ async function main() {
   for (const [w, h] of SIZES) {
     const page = await browser.newPage();
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-    for (const [p, q] of PAGES) {
-      if (ONLY && !ONLY.split(",").includes(p)) continue;
+    for (const [p, q, name = p] of PAGES) {
+      if (ONLY && !ONLY.split(",").includes(name)) continue;
       await page.goto(`${BASE}/${p}/?${q}`, { waitUntil: "networkidle0" });
       await new Promise((r) => setTimeout(r, 1200));
       const sw = await page.evaluate(function () {
         return document.documentElement.scrollWidth - document.documentElement.clientWidth;
       });
-      await page.screenshot({ path: `${OUT}/${p}-${w}x${h}.png`, fullPage: FULL });
-      console.log(`${p} ${w}x${h}${sw > 0 ? ` 横向溢出 ${sw}px` : ""}`);
+      await page.screenshot({ path: `${OUT}/${name}-${w}x${h}.png`, fullPage: FULL });
+      console.log(`${name} ${w}x${h}${sw > 0 ? ` 横向溢出 ${sw}px` : ""}`);
     }
     await page.close();
   }
