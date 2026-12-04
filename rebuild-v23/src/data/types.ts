@@ -187,11 +187,19 @@ export interface CashElimLine {
 }
 
 export interface InvProject {
+  proposedAmount: number;
+  approvedAmount: number | null;
+  approvedDate: string | null;
+  decisionStatus: string | null;
+  capacityNote: string;
+  plannedStart: string | null;
+  actualStart: string | null;
+  src: string;
   id: string;
+  invClass: string;
   name: string;
   orgId: string;
   type: string;
-  actualStart?: string | null;
 }
 
 export interface InvStage {
@@ -220,7 +228,12 @@ export interface InvCompletion {
 
 export interface Handover {
   projectId: string;
+  acceptStatus: string;
+  acceptDate: string | null;
+  transferDate: string;
   inServiceDate: string | null;
+  postEval: null | string;
+  src: string;
 }
 
 export interface InvGuidance {
@@ -235,6 +248,15 @@ export interface EngProject {
   id: string;
   name: string;
   orgId: string;
+  type: string;
+  segment: string;
+  overseas: boolean;
+  countries: string[];
+  owner: string;
+  status: string;
+  srcProgress: string;
+  src: string;
+  delivery: string;
 }
 
 export interface IntlRevenue {
@@ -257,6 +279,8 @@ export interface IntlAward {
   id: string;
   projectId: string;
   month: string;
+  border: string;
+  system: string;
   amount: number;
   src: string;
 }
@@ -273,14 +297,32 @@ export interface PmProject {
   id: string;
   name: string;
   orgId: string;
+  category: string;
+  manager: string;
   status: string;
+  approvalNo: string;
+  approvalDate: string;
+  startDate: string;
+  owner: string;
+  country: string;
+  delivery: string;
+  team: {
+    role: string;
+    name: string;
+  }[];
+  config: {
+    label: string;
+    value: string;
+  }[];
   src: string;
 }
 
 export interface PmContract {
   id: string;
   projectId: string;
+  name: string;
   total: number;
+  version: string;
   versionDate: string;
   src: string;
 }
@@ -297,8 +339,49 @@ export interface PmReceipt {
   id: string;
   contractId: string;
   batch: string;
-  versionDate: string;
+  planDate: string;
   amount: number;
+  versionDate: string;
+  src: string;
+}
+
+export interface Contract {
+  id: string;
+  role: string;
+  name: string;
+  orgId: string;
+  entityId: string;
+  counterparty: string;
+  amount: number;
+  ccy: string;
+  signDate: string;
+  alloc: {
+    projectId: string;
+    share: number;
+  }[];
+  src: string;
+}
+
+export interface Obligation {
+  id: string;
+  contractId: string;
+  projectId: string | null;
+  direction: string;
+  amount: number;
+  ccy: string;
+  dueDate: string | null;
+  confirmDate: string;
+  label: string;
+  version: string;
+  src: string;
+}
+
+export interface Allocation {
+  id: string;
+  txId: string;
+  obligationId: string;
+  amount: number;
+  status: string;
   src: string;
 }
 
@@ -333,6 +416,9 @@ export interface SeedData {
   pmInvoices: PmInvoice[];
   pmReceipts: PmReceipt[];
   entities: LegalEntity[];
+  contracts: Contract[];
+  obligations: Obligation[];
+  allocations: Allocation[];
   scenes: { smeObligations: PayableObligation[] };
   sources: Record<string, Source>;
 }

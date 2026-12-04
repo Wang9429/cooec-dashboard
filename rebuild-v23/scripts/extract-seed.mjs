@@ -19,6 +19,13 @@ const KEYS = [
 ];
 /** 产权管理页另行导出，不改动 v23-seed.json。 */
 const PROPERTY_KEYS = ["propertyClass", "propertyFilings", "holdings", "orgEntity"];
+/** 投资管理、国际化业务、工程项目管理三页及其下钻另行导出，不改动 v23-seed.json。 */
+const PAGES_KEYS = [
+  "invBudgets", "invIssued", "invRolling", "invBenefit", "milestones", "assets", "assetAllocs", "assetSnapshots",
+  "assetUsage", "assetCondition", "workPackages", "schemes", "changes", "engFinance", "engEstimates", "capacity",
+  "intlReports", "intlOrders", "pmBudgets", "pmAdjusts", "pmOccupies",
+];
+const PAGES_SCENES = ["progress", "forecasts", "facts"];
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME ?? "/usr/local/bin/google-chrome",
@@ -57,8 +64,21 @@ const property = await page.evaluate(
   PROPERTY_KEYS,
   DATA_MODULE,
 );
+const pages = await page.evaluate(
+  (keys, scenes, id) => {
+    const f = globalThis.__tpC.get(id).exports.f;
+    const out = Object.fromEntries(keys.map((k) => [k, f[k]]));
+    out.scenes = Object.fromEntries(scenes.map((k) => [k, f.scenes[k]]));
+    return JSON.stringify(out);
+  },
+  PAGES_KEYS,
+  PAGES_SCENES,
+  DATA_MODULE,
+);
 await browser.close();
 fs.writeFileSync(path.join(here, "data", "v23-seed.json"), json);
 console.log(`已写入 data/v23-seed.json（${json.length} 字节）`);
 fs.writeFileSync(path.join(here, "data", "v23-property-seed.json"), property);
 console.log(`已写入 data/v23-property-seed.json（${property.length} 字节）`);
+fs.writeFileSync(path.join(here, "data", "v23-pages-seed.json"), pages);
+console.log(`已写入 data/v23-pages-seed.json（${pages.length} 字节）`);

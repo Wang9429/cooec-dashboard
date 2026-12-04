@@ -1,5 +1,5 @@
 import { PROPERTY_BATCH, propertySources, supplementHoldings } from "./property-supplement";
-import { propertySeed, seed } from "./seed";
+import { pagesSeed, propertySeed, seed } from "./seed";
 import {
   accountMasterPatches,
   buildFundDocs,
@@ -92,6 +92,11 @@ export const db = {
   pmInvoices: seed.pmInvoices,
   pmReceipts: seed.pmReceipts,
   entities: seed.entities,
+  contracts: seed.contracts,
+  obligations: seed.obligations,
+  allocations: seed.allocations,
+  ...pagesSeed,
+  scenes: pagesSeed.scenes,
   propertyClass: propertySeed.propertyClass,
   propertyFilings: propertySeed.propertyFilings,
   orgEntity: propertySeed.orgEntity,

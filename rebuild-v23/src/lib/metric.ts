@@ -13,27 +13,44 @@ export const STATUS_TEXT: Record<string, string> = {
   na: "不适宜计算",
 };
 
-export interface Metric {
+export interface MetricPart {
+  label: string;
+  value: number | null;
+  unit: string;
+}
+
+/** 指标口径附注：口径说明、数据日期、构成与备注。 */
+export interface MetricExtra {
+  basis?: string;
+  dataDate?: string;
+  parts?: MetricPart[];
+  note?: string;
+  statusText?: string;
+  sources?: string[];
+}
+
+export interface Metric extends MetricExtra {
   value: number | null;
   unit: string;
   status: string;
-  statusText?: string;
   sources: string[];
 }
 
-export const metricOk = (value: number, unit: string, sources: string[] = []): Metric => ({
+export const metricOk = (value: number, unit: string, sources: string[] = [], extra: MetricExtra = {}): Metric => ({
   value,
   unit,
   status: value === 0 ? "zero" : "ok",
   sources: uniq(sources),
+  ...extra,
 });
 
-export const metricNa = (status: string, unit: string, text?: string): Metric => ({
+export const metricNa = (status: string, unit: string, text?: string, extra: MetricExtra = {}): Metric => ({
   value: null,
   unit,
   status,
   statusText: text ?? STATUS_TEXT[status],
   sources: [],
+  ...extra,
 });
 
 /** 汇率：取当日，否则取不晚于该日的最近一日，再否则取最早一条。 */

@@ -17,7 +17,7 @@ fs.cpSync(published, dest, { recursive: true });
 
 // 两次构建的 _next 资源文件名带哈希，合并后互不覆盖。
 fs.cpSync(path.join(out, "_next"), path.join(dest, "_next"), { recursive: true });
-const ROUTES = ["overview", "funds", "property-rights"];
+const ROUTES = ["overview", "investment", "funds", "property-rights"];
 for (const route of ROUTES) {
   fs.rmSync(path.join(dest, route), { recursive: true, force: true });
   fs.cpSync(path.join(out, route), path.join(dest, route), { recursive: true });

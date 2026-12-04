@@ -3,7 +3,7 @@
 import { Dialog as D } from "@base-ui/react/dialog";
 import { Select as S } from "@base-ui/react/select";
 import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const closeBtn =
@@ -85,6 +85,112 @@ export function Modal({
       </D.Portal>
     </D.Root>
   );
+}
+
+const SHEET_CONTENT =
+  "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm";
+
+/** 下钻抽屉：可设为非模态、不随点击遮罩关闭。 */
+export function SheetRoot({
+  open,
+  onOpenChange,
+  modal = true,
+  disablePointerDismissal = false,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  modal?: boolean;
+  disablePointerDismissal?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange} modal={modal} disablePointerDismissal={disablePointerDismissal}>
+      {children}
+    </D.Root>
+  );
+}
+
+export function SheetContent({
+  side = "right",
+  overlay = true,
+  className,
+  style,
+  children,
+}: {
+  side?: "right" | "left" | "top" | "bottom";
+  overlay?: boolean;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <D.Portal>
+      {overlay ? (
+        <D.Backdrop className="fixed inset-0 z-50 bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs" />
+      ) : null}
+      <D.Popup data-side={side} className={cn(SHEET_CONTENT, className)} style={style}>
+        {children}
+        <D.Close className={cn(closeBtn, "top-3 right-3")}>
+          <X />
+          <span className="sr-only">Close</span>
+        </D.Close>
+      </D.Popup>
+    </D.Portal>
+  );
+}
+
+export function SheetTitle({ className, children }: { className?: string; children: ReactNode }) {
+  return <D.Title className={cn("font-heading text-base font-medium text-foreground", className)}>{children}</D.Title>;
+}
+
+export function DialogRoot({
+  open,
+  onOpenChange,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      {children}
+    </D.Root>
+  );
+}
+
+export function DialogContent({
+  className,
+  children,
+  ...rest
+}: { className?: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <D.Portal>
+      <D.Backdrop className="fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+      <D.Popup
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+        <D.Close className={cn(closeBtn, "top-2 right-2")}>
+          <X />
+          <span className="sr-only">Close</span>
+        </D.Close>
+      </D.Popup>
+    </D.Portal>
+  );
+}
+
+export function DialogHeader({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("flex flex-col gap-2", className)}>{children}</div>;
+}
+
+export function DialogTitle({ className, children }: { className?: string; children: ReactNode }) {
+  return <D.Title className={cn("font-heading text-base leading-none font-medium", className)}>{children}</D.Title>;
 }
 
 const TRIGGER =

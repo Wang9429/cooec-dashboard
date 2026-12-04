@@ -10,6 +10,15 @@ export function fmtWan(v: number | null | undefined, compact = false): string {
   return fmt(v, compact && Math.abs(v) >= 1e4 ? 0 : 2);
 }
 
+/** 按单位格式化指标值：比率与倍数两位小数，万元按 fmtWan，其余取整。 */
+export function fmtUnit(v: number | null | undefined, unit: string, compact = true): string {
+  if (v == null) return "—";
+  if (unit === "%" || unit === "倍") return fmt(v, 2);
+  if (unit === "万元" || unit === "万美元") return fmtWan(v, compact);
+  if (unit === "百分点" || unit === "次") return fmt(v, 2);
+  return fmt(v, 0);
+}
+
 export const fmtPct = (v: number | null | undefined, digits = 2) => (v == null ? "—" : `${fmt(v, digits)}%`);
 
 /** 带正负号的金额（负号用全角减号）。 */

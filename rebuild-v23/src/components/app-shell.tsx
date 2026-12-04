@@ -8,21 +8,22 @@ import { db } from "@/data";
 import { cn } from "@/lib/cn";
 import { ancestors, orgDisplayName, scopeParams, type Scope } from "@/lib/org";
 import { orgDepth, propertyOrgs } from "@/lib/property";
-import { useScope } from "@/lib/scope";
+import { DrillProvider } from "@/lib/drill";
+import { useParam, useScope } from "@/lib/scope";
 import { DataNotes } from "./data-notes";
+import { DrillDrawer } from "./drill-drawer";
 import { Modal, OrgSelect } from "./overlays";
 import { Segmented } from "./ui";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-/** 本工程重建综合总览、资金管理与产权管理；其余页面仍链接到 V2.3 发布包中的原页面。 */
 const NAV = [
   { href: "/overview/", label: "综合总览", rebuilt: true },
-  { href: "/investment/", label: "投资管理", rebuilt: false },
+  { href: "/investment/", label: "投资管理", rebuilt: true },
   { href: "/funds/", label: "资金管理", rebuilt: true },
   { href: "/property-rights/", label: "产权管理", rebuilt: true },
-  { href: "/international-business/", label: "国际化业务", rebuilt: false },
-  { href: "/engineering-projects/", label: "工程项目管理", rebuilt: false },
+  { href: "/international-business/", label: "国际化业务", rebuilt: true },
+  { href: "/engineering-projects/", label: "工程项目管理", rebuilt: true },
 ];
 
 const isPath = (path: string | null, p: string) => path === p || path === `${p}/`;
@@ -262,7 +263,10 @@ function FilterBar() {
   const path = usePathname();
   const { scope, setScope } = useScope();
   const dateLabel = isPath(path, "/overview") ? "查询日期" : "数据日期";
-  const display = isPath(path, "/funds");
+  const investment = isPath(path, "/investment");
+  const display = investment || isPath(path, "/international-business") || isPath(path, "/funds");
+  const [itype, setItype] = useParam("itype", "all");
+  const types = useMemo(() => ["all", ...new Set(db.invProjects.map((p) => p.type))], []);
   const items = db.orgs.map((o) => ({
     value: o.id,
     label: `${"　".repeat(ancestors(o.id).length - 1)}${display ? orgDisplayName(o.id) : o.name}`,
@@ -286,6 +290,24 @@ function FilterBar() {
             ]}
           />
         </div>
+        {investment && (
+          <label className="flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+            项目类型
+            <select
+              aria-label="项目类型"
+              data-testid="inv-type-filter"
+              value={itype}
+              onChange={(e) => setItype(e.target.value)}
+              className="h-9 rounded-lg border border-[#d5e4f5] bg-white px-3 text-[0.95rem] text-[#17325c] shadow-sm"
+            >
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {t === "all" ? "全部" : t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <AsOfInput label={dateLabel} />
       </div>
     </div>
@@ -299,6 +321,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const property = !!path?.startsWith("/property-rights");
   const synthetic = overview || isPath(path, "/funds");
   return (
+    <DrillProvider>
     <div className={`flex min-h-screen flex-col bg-[#e7f3fc] ${overview || property ? "h-dvh" : ""}`}>
       <Header />
       {!home && (property ? <PropertyFilterBar /> : <FilterBar />)}
@@ -317,5 +340,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </footer>
       )}
     </div>
+    <DrillDrawer />
+    </DrillProvider>
   );
 }
