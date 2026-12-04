@@ -686,8 +686,8 @@ function KpiCard({ label, m, tone, onClick }: { label: string; m: Metric; tone: 
     >
       <span className="text-[14px] leading-[18px] text-ink">{label}</span>
       <span className="num mt-1 flex items-baseline gap-1 whitespace-nowrap">
-        <span className="text-[32px] leading-none font-medium" style={{ color: tone }}>
-          {m.value == null ? (m.statusText ?? "—") : fmtUnit(m.value, m.unit, true)}
+        <span className="text-[28px] leading-none font-medium min-[1440px]:text-[30px] min-[1800px]:text-[32px]" style={{ color: tone }}>
+          {m.value == null ? (m.statusText ?? "—") : fmtUnit(m.value, m.unit, false)}
         </span>
         {m.value != null && <span className="shrink-0 text-[14px] leading-none font-medium text-ink-2">{m.unit}</span>}
       </span>

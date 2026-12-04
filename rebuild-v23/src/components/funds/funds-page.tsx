@@ -715,7 +715,7 @@ export function FundsPage() {
         ) : (
           <div ref={listRef} className="min-w-0 px-3 pt-3 pb-2">
             {tab === "flow" && (
-              <div data-testid="fund-flow">
+              <div data-testid="fund-flow" className="[&_td]:px-1.5 [&_th]:px-1.5 [&_th]:py-2 [&_thead]:bg-thead">
                 <p className="mb-1 text-xs text-ink-2">
                   收款 {wanText(flowSum("in"))} 万元 · 付款 {wanText(flowSum("out"))} 万元
                 </p>
@@ -745,7 +745,7 @@ export function FundsPage() {
               </div>
             )}
             {tab === "due" && (
-              <div data-testid="fund-due">
+              <div data-testid="fund-due" className="[&_td]:px-1.5 [&_th]:px-1.5 [&_th]:py-2 [&_thead]:bg-thead">
                 {cover.covered ? (
                   <p className="mb-1 text-xs text-ink-2" data-testid="fund-due-summary">
                     逾期未付款 {wanText(due.total)} 万元

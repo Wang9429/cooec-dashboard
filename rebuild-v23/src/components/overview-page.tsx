@@ -576,7 +576,7 @@ export function OverviewPage() {
             <div className="flex min-h-0 flex-1 flex-col justify-center" style={{ gap: "var(--ov-bar-gap)", paddingTop: "var(--ov-bar-gap)" }}>
               <HBar label="年度指导计划额" value={guideWan} max={invMax} fill={PLAN_FILL} />
               <HBar label="本年累计完成投资" value={compWan} max={invMax} fill={ACTUAL_FILL} />
-              <Axis max={invMax} />
+              {guideWan == null && compWan == null ? null : <Axis max={invMax} />}
             </div>
           </div>
         </div>

@@ -32,6 +32,10 @@ if (process.argv.includes("--acceptance"))
     ["funds", "org=ORG-A&sub=1&asof=2026-11-13", "funds-orgA"],
     ["funds", "org=ORG-D&sub=1&asof=2026-11-13", "funds-orgD"],
     ["funds", "org=ORG-A1&sub=1&asof=2026-11-13", "funds-orgA1"],
+    ["property-rights", "org=ORG-A&sub=1&asof=2026-11-13", "property-orgA"],
+    ["property-rights", "org=ORG-D&sub=1&asof=2026-11-13", "property-orgD"],
+    ["international-business", "org=HQ&sub=0&asof=2026-11-13", "intl-nodata"],
+    ["international-business", "org=ORG-D&sub=1&asof=2026-11-13", "intl-orgD"],
   );
 
 async function main() {
