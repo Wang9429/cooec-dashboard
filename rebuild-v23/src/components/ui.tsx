@@ -17,7 +17,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg bg-[#e7f1fb] p-1">
+    <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg bg-brand-50 p-1">
       {items.map((it) => (
         <button
           key={it.value}
@@ -26,11 +26,11 @@ export function Segmented<T extends string>({
           aria-selected={it.value === value}
           onClick={() => onChange(it.value)}
           className={cn(
-            "rounded-md px-3 font-medium whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none",
+            "rounded-md px-3 font-medium whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
             size === "sm" ? "py-1 text-sm" : "py-1.5 text-[0.95rem]",
             it.value === value
-              ? "bg-white font-semibold text-[#2F6FE4] shadow-sm"
-              : "text-[#5c6f88] hover:text-[#17325c]",
+              ? "bg-white font-semibold text-brand shadow-sm"
+              : "text-ink-2 hover:text-ink",
           )}
         >
           {it.label}
@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
 
 export function Empty({ text }: { text: string }) {
   return (
-    <div className="flex min-h-24 items-center justify-center rounded-md border border-dashed border-[#cfd9e8] bg-[#f7f9fc] px-4 py-6 text-center text-[#5b6b85]">
+    <div className="flex min-h-24 items-center justify-center rounded-md border border-dashed border-line-strong bg-panel px-4 py-6 text-center text-ink-2">
       {text}
     </div>
   );
@@ -50,9 +50,9 @@ export function Empty({ text }: { text: string }) {
 
 export function Chip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[#b9cdee] bg-[#eef4fd] py-0.5 pr-1 pl-3 text-sm text-[#163a73]">
+    <span className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-brand-50 py-0.5 pr-1 pl-3 text-sm text-ink">
       {label}
-      <button aria-label="清除筛选" onClick={onClear} className="rounded-full p-0.5 hover:bg-[#d9e6fa]">
+      <button aria-label="清除筛选" onClick={onClear} className="rounded-full p-0.5 hover:bg-brand-100">
         <X className="size-3.5" />
       </button>
     </span>
@@ -61,7 +61,7 @@ export function Chip({ label, onClear }: { label: string; onClear: () => void })
 
 export function StatusTag({ text }: { text: string }) {
   return (
-    <span className="inline-flex items-center rounded border border-[#cfd9e8] bg-[#f3f6fb] px-2 py-0.5 text-sm text-[#4b5b78]">
+    <span className="inline-flex items-center rounded border border-line-strong bg-thead px-2 py-0.5 text-sm text-ink-mid">
       {text}
     </span>
   );
@@ -82,14 +82,14 @@ export function MetricValue({
     <span className="num inline-flex items-baseline gap-1">
       <span
         className={cn(
-          "tracking-tight text-[#17325c]",
+          "tracking-tight text-ink",
           { xl: "text-[2.1rem]", lg: "text-[1.75rem]", md: "text-xl", sm: "text-base" }[size],
         )}
         style={{ fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fontWeight: 500 }}
       >
         {fmtUnit(m.value, m.unit, compact)}
       </span>
-      <span className="text-[13px] font-normal whitespace-nowrap text-[#6a7891]">{m.unit}</span>
+      <span className="text-[13px] font-normal whitespace-nowrap text-ink-2">{m.unit}</span>
     </span>
   );
 }
@@ -104,8 +104,8 @@ export function DescList({ items, cols = 3 }: { items: [string, ReactNode][]; co
     >
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-sm text-[#5b6b85]">{k}</dt>
-          <dd className="text-[0.98rem] break-words text-[#13233f]">{v ?? <span className="text-[#8a97ad]">—</span>}</dd>
+          <dt className="text-sm text-ink-2">{k}</dt>
+          <dd className="text-[0.98rem] break-words text-ink">{v ?? <span className="text-ink-3">—</span>}</dd>
         </div>
       ))}
     </dl>
@@ -133,17 +133,17 @@ export function Card({
   return (
     <section
       id={id}
-      className={cn("rounded-2xl border border-[#d5e4f5] bg-white shadow-[0_8px_28px_rgba(31,78,140,0.06)]", className)}
+      className={cn("rounded-xl border border-line bg-white shadow-card", className)}
     >
       {(title || extra) && (
         <header
           className={cn(
-            "flex flex-wrap items-center justify-between gap-2 border-b border-[#e6ecf5] px-4",
+            "flex flex-wrap items-center justify-between gap-2 border-b border-line px-4",
             compact ? "min-h-0 py-2" : "min-h-12 py-2.5",
           )}
         >
-          <h2 className={cn("flex items-center gap-2 font-semibold text-[#17325c]", compact ? "text-[16px]" : "text-[17px]")}>
-            {typeof title === "string" ? <span className="h-4 w-1 rounded-full bg-[#2F6FE4]" /> : null}
+          <h2 className={cn("flex items-center gap-2 font-semibold text-ink", compact ? "text-[16px]" : "text-[17px]")}>
+            {typeof title === "string" ? <span className="h-4 w-1 rounded-full bg-brand" /> : null}
             {title}
           </h2>
           {extra && <div className="flex flex-wrap items-center gap-2">{extra}</div>}
@@ -168,7 +168,7 @@ export interface DataRow<O> {
 }
 
 function dataCell(v: string | number | null | undefined, kind?: DataColumn["kind"]) {
-  if (v == null || v === "") return <span className="text-[#8a97ad]">—</span>;
+  if (v == null || v === "") return <span className="text-ink-3">—</span>;
   if (typeof v === "string") return v;
   if (kind === "wan") return <span className="num">{fmtWan(v)}</span>;
   if (kind === "pct") return <span className="num">{fmtPct(v)}</span>;
@@ -222,15 +222,15 @@ export function DataTable<O>({
       <div className="scroll-thin overflow-x-auto">
         <table className="w-full min-w-max border-collapse text-[15px]">
           <thead>
-            <tr className="bg-[#f3f6fb] text-[#3e4f6d]">
+            <tr className="bg-thead text-ink-mid">
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className={cn("border-b border-[#dfe6ef] px-3 font-medium whitespace-nowrap", dense ? "py-1.5" : "py-2", align(c.align))}
+                  className={cn("border-b border-line px-3 font-medium whitespace-nowrap", dense ? "py-1.5" : "py-2", align(c.align))}
                 >
                   {sortable ? (
                     <button
-                      className="inline-flex items-center gap-1 hover:text-[#102f5b]"
+                      className="inline-flex items-center gap-1 hover:text-ink"
                       onClick={() =>
                         setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))
                       }
@@ -248,7 +248,7 @@ export function DataTable<O>({
           <tbody>
             {view.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-6 text-center text-[#6a7891]">
+                <td colSpan={columns.length} className="px-3 py-6 text-center text-ink-2">
                   {emptyText}
                 </td>
               </tr>
@@ -260,15 +260,15 @@ export function DataTable<O>({
                   key={r.id}
                   onClick={open && onOpen ? () => onOpen(open, r) : undefined}
                   className={cn(
-                    "border-b border-[#eef2f8]",
-                    open && "cursor-pointer hover:bg-[#f2f7ff]",
-                    selectedId === r.id && "bg-[#eaf2ff]",
+                    "border-b border-line-soft",
+                    open && "cursor-pointer hover:bg-brand-50",
+                    selectedId === r.id && "bg-brand-50",
                   )}
                 >
                   {columns.map((c, i) => (
                     <td
                       key={c.key}
-                      className={cn("px-3", dense ? "py-1.5" : "py-2", align(c.align), i === 0 && open && "text-[#2457a7]")}
+                      className={cn("px-3", dense ? "py-1.5" : "py-2", align(c.align), i === 0 && open && "text-brand")}
                     >
                       {dataCell(r.cells[c.key], c.kind)}
                     </td>
@@ -279,7 +279,7 @@ export function DataTable<O>({
           </tbody>
           {footer && (
             <tfoot>
-              <tr className="bg-[#f7f9fc] font-medium">
+              <tr className="bg-panel font-medium">
                 {columns.map((c) => (
                   <td key={c.key} className={cn("px-3 py-2", c.align === "right" ? "text-right" : "text-left")}>
                     {footer[c.key] != null ? dataCell(footer[c.key], c.kind) : ""}
@@ -291,7 +291,7 @@ export function DataTable<O>({
         </table>
       </div>
       {sorted.length > pageSize && (
-        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-[#4b5b78]">
+        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-mid">
           <span>
             共 {sorted.length} 条 · 第 {cur + 1}/{pages} 页
           </span>
@@ -340,7 +340,7 @@ export function SortTable({
   dense = false,
   sortable = true,
   headerWrap = false,
-  headClassName = "bg-[#f3f6fb] text-[#3e4f6d]",
+  headClassName = "bg-thead text-ink-mid",
   pagerTestId,
 }: {
   columns: SortColumn[];
@@ -392,7 +392,7 @@ export function SortTable({
               <th
                 key={c.key}
                 className={cn(
-                  "border-b border-[#dfe6ef] px-1.5 align-bottom font-medium whitespace-normal",
+                  "border-b border-line px-1.5 align-bottom font-medium whitespace-normal",
                   dense ? "py-1" : "py-1.5",
                   headerWrap && "leading-snug",
                   c.align === "right" ? "text-right" : "text-left",
@@ -402,7 +402,7 @@ export function SortTable({
                   <button
                     type="button"
                     className={cn(
-                      "inline-flex max-w-full items-start gap-1 text-left hover:text-[#102f5b]",
+                      "inline-flex max-w-full items-start gap-1 text-left hover:text-ink",
                       headerWrap && "w-full min-w-0",
                       c.align === "right" && "ml-auto flex-row-reverse text-right",
                     )}
@@ -424,7 +424,7 @@ export function SortTable({
         <tbody>
           {view.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-6 text-center text-[#6a7891]">
+              <td colSpan={columns.length} className="px-3 py-6 text-center text-ink-2">
                 {emptyText}
               </td>
             </tr>
@@ -433,7 +433,7 @@ export function SortTable({
             <tr
               key={r.id}
               data-testid={r.testId}
-              className={cn("border-b border-[#eef2f8]", r.onClick && "cursor-pointer hover:bg-[#f5f8fd]")}
+              className={cn("border-b border-line-soft", r.onClick && "cursor-pointer hover:bg-brand-50")}
               onClick={r.onClick}
             >
               {columns.map((c) => {
@@ -445,7 +445,7 @@ export function SortTable({
                       "px-1.5 align-middle break-words whitespace-normal",
                       dense ? "py-1.5" : "py-2",
                       c.align === "right" ? "num text-right" : "text-left",
-                      typeof v === "string" && MUTED.has(v) && "text-[#8a97ad]",
+                      typeof v === "string" && MUTED.has(v) && "text-ink-3",
                     )}
                   >
                     {v}
@@ -457,13 +457,13 @@ export function SortTable({
         </tbody>
       </table>
       {sorted.length > pageSize && (
-        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid={pagerTestId}>
+        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid={pagerTestId}>
           <span>
             共 {sorted.length} 条 · 第 {cur + 1}/{pages} 页
           </span>
           <button
             type="button"
-            className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+            className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
             disabled={cur === 0}
             onClick={() => setPage(cur - 1)}
           >
@@ -471,7 +471,7 @@ export function SortTable({
           </button>
           <button
             type="button"
-            className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+            className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
             disabled={cur >= pages - 1}
             onClick={() => setPage(cur + 1)}
           >
@@ -494,9 +494,9 @@ export interface DataBlock<O> {
 export function BlockTable<O>({ b, onOpen }: { b: DataBlock<O>; onOpen?: (open: O, row: DataRow<O>) => void }) {
   return (
     <div className="space-y-2">
-      <h4 className="text-[0.98rem] font-semibold text-[#102f5b]">{b.title}</h4>
+      <h4 className="text-[0.98rem] font-semibold text-ink">{b.title}</h4>
       <DataTable columns={b.columns} rows={b.rows} footer={b.footer} onOpen={onOpen} dense />
-      {b.note && <p className="text-sm text-[#5b6b85]">{b.note}</p>}
+      {b.note && <p className="text-sm text-ink-2">{b.note}</p>}
     </div>
   );
 }

@@ -78,17 +78,17 @@ export function DrillDrawer() {
         overlay={top?.kind !== "bizEng"}
         className={
           top?.kind === "invAnnual"
-            ? "right-0! bottom-auto! h-auto! max-h-[80vh]! w-[min(1080px,90vw)]! max-w-[90vw]! gap-0 overflow-hidden bg-[#f5f8fc] p-0 data-[side=right]:h-auto!"
-            : `${eng ? "top-[120px]! data-[side=right]:top-[120px]!" : "top-[8vh]! data-[side=right]:top-[8vh]!"} right-4! bottom-auto! left-auto! h-auto! max-h-[78vh]! w-[min(960px,94vw)]! max-w-[94vw]! gap-0 overflow-hidden rounded-lg bg-[#f5f8fc] p-0 data-[side=right]:right-4! data-[side=right]:bottom-auto! data-[side=right]:h-auto! data-[side=right]:w-[min(960px,94vw)]! data-[side=right]:sm:max-w-none!`
+            ? "right-0! bottom-auto! h-auto! max-h-[80vh]! w-[min(1080px,90vw)]! max-w-[90vw]! gap-0 overflow-hidden bg-panel p-0 data-[side=right]:h-auto!"
+            : `${eng ? "top-[120px]! data-[side=right]:top-[120px]!" : "top-[8vh]! data-[side=right]:top-[8vh]!"} right-4! bottom-auto! left-auto! h-auto! max-h-[78vh]! w-[min(960px,94vw)]! max-w-[94vw]! gap-0 overflow-hidden rounded-lg bg-panel p-0 data-[side=right]:right-4! data-[side=right]:bottom-auto! data-[side=right]:h-auto! data-[side=right]:w-[min(960px,94vw)]! data-[side=right]:sm:max-w-none!`
         }
         style={top?.kind === "invAnnual" || (biz && !eng) ? { top: "8vh", bottom: "auto", height: "auto" } : undefined}
       >
         {top && (
           <>
-            <div className="flex items-center gap-2 border-b border-[#dfe6ef] bg-white px-4 py-3 pr-12">
+            <div className="flex items-center gap-2 border-b border-line bg-white px-4 py-3 pr-12">
               <button
                 onClick={() => (drill.stack.length <= 1 ? drill.close() : drill.back())}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#cfd9e8] px-2 py-1 text-[15px] text-[#2457a7] hover:bg-[#eef4fd] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line-strong px-2 py-1 text-[15px] text-brand hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
               >
                 <ArrowLeft className="size-4" />
                 返回上一级
@@ -100,14 +100,14 @@ export function DrillDrawer() {
               >
                 {drill.stack.map((v, i) => (
                   <span key={i} className="flex items-center gap-1">
-                    {i > 0 && <ChevronRight className="size-4 shrink-0 text-[#9aa8bf]" />}
+                    {i > 0 && <ChevronRight className="size-4 shrink-0 text-ink-3" />}
                     {i === drill.stack.length - 1 ? (
-                      <span className="font-semibold text-[#102f5b]">
-                        <span className="mr-1 text-[14px] font-normal text-[#6a7891]">{kindLabel(v)}</span>
+                      <span className="font-semibold text-ink">
+                        <span className="mr-1 text-[14px] font-normal text-ink-2">{kindLabel(v)}</span>
                         {viewTitle(v)}
                       </span>
                     ) : (
-                      <button className="text-[#2457a7] hover:underline" onClick={() => drill.goto(i)}>
+                      <button className="text-brand hover:underline" onClick={() => drill.goto(i)}>
                         {viewTitle(v)}
                       </button>
                     )}
@@ -162,10 +162,10 @@ function InvAnnualView({ view }: { view: InvView }) {
   return (
     <div className="grid min-h-0 gap-3 lg:grid-cols-[200px_minmax(0,1fr)]" data-testid="inv-metric-drawer">
       <aside
-        className="rounded-lg border border-[#dfe6ef] bg-[#f8fafd] p-2 lg:max-h-[calc(80vh-120px)] lg:overflow-auto"
+        className="rounded-lg border border-line bg-panel p-2 lg:max-h-[calc(80vh-120px)] lg:overflow-auto"
         data-testid="inv-metric-tree"
       >
-        <div className="px-2 pt-1 pb-2 text-xs text-[#5b6b85]">
+        <div className="px-2 pt-1 pb-2 text-xs text-ink-2">
           {orgDisplayName(scope.orgId)}
           {scope.sub ? " · 含下级" : " · 仅本级"}
         </div>
@@ -188,10 +188,10 @@ function InvAnnualView({ view }: { view: InvView }) {
       <div className="min-w-0 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold text-[#102f5b]" data-testid="inv-drawer-title">
+            <h3 className="text-base font-semibold text-ink" data-testid="inv-drawer-title">
               {title}
             </h3>
-            <p className="text-sm text-[#4b5b78]" data-testid="inv-drawer-value">
+            <p className="text-sm text-ink-mid" data-testid="inv-drawer-value">
               统计年度 {win.year} 年 · 截至 {scope.asOf}
               {scope.sub ? " · 含下级" : " · 仅本级"}
             </p>
@@ -232,7 +232,7 @@ function InvTreeNode({
     <li>
       <div className="flex items-center" style={{ paddingLeft: 12 * depth }}>
         {kids.length > 0 ? (
-          <button type="button" aria-label={open ? "折叠" : "展开"} className="rounded p-0.5 text-[#5b6b85]" onClick={() => onToggle(id)}>
+          <button type="button" aria-label={open ? "折叠" : "展开"} className="rounded p-0.5 text-ink-2" onClick={() => onToggle(id)}>
             <ChevronRight className={cn("size-3.5 transition", open && "rotate-90")} />
           </button>
         ) : (
@@ -242,12 +242,12 @@ function InvTreeNode({
           type="button"
           onClick={() => onOrg(id)}
           className={cn(
-            "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-[#eef4fd]",
-            selected === id && "bg-[#e3eefc] font-semibold text-[#102f5b]",
+            "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-brand-50",
+            selected === id && "bg-brand-50 font-semibold text-ink",
           )}
         >
           <span className="truncate">{orgDisplayName(id)}</span>
-          {metric === "count" && <span className="num shrink-0 text-xs text-[#3e4f6d]">{count}</span>}
+          {metric === "count" && <span className="num shrink-0 text-xs text-ink-mid">{count}</span>}
         </button>
       </div>
       {open && kids.length > 0 && (
@@ -316,7 +316,7 @@ function InvBody({
     return (
       <div className="min-w-0 space-y-3" data-testid="inv-exec-body" data-leaf={units.length === 0 ? "1" : "0"}>
         <div className="space-y-1">
-          <p className="text-sm text-[#5b6b85]">金额单位：万元</p>
+          <p className="text-sm text-ink-2">金额单位：万元</p>
           <DataTable
             dense
             pageSize={8}
@@ -478,8 +478,8 @@ function IntlView({ view }: { view: IntlView }) {
       data-rows={rows.map((r) => r.label).join("|")}
     >
       <div>
-        <h3 className="text-base font-semibold text-[#102f5b]">{title}</h3>
-        <p className="text-sm text-[#5b6b85]">
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <p className="text-sm text-ink-2">
           {orgDisplayName(view.node)}
           {view.selfOnly ? " · 仅本级" : " · 含下级"} · {span} · 单位：万元
         </p>
@@ -519,13 +519,13 @@ function IntlTable({ columns, rows, resetKey }: { columns: IntlCol[]; rows: Intl
           ))}
         </colgroup>
         <thead>
-          <tr className="bg-[#f4f7fb] text-[13px] text-[#3e4f6d]">
+          <tr className="bg-thead text-[13px] text-ink-mid">
             {columns.map((c) => (
-              <th key={c.key} className="h-[42px] border-b border-[#e3ebf5] px-2 align-middle font-semibold">
+              <th key={c.key} className="h-[42px] border-b border-line px-2 align-middle font-semibold">
                 <div className="flex justify-center">
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 whitespace-nowrap hover:text-[#102f5b]"
+                    className="inline-flex items-center gap-1 whitespace-nowrap hover:text-ink"
                     onClick={() =>
                       setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))
                     }
@@ -541,19 +541,19 @@ function IntlTable({ columns, rows, resetKey }: { columns: IntlCol[]; rows: Intl
         <tbody>
           {sorted.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="h-[38px] px-3 text-center text-[15px] text-[#6a7891]">
+              <td colSpan={columns.length} className="h-[38px] px-3 text-center text-[15px] text-ink-2">
                 当前范围内暂无承接该指标的单位
               </td>
             </tr>
           )}
           {sorted.map((r) => (
-            <tr key={r.id} data-testid={r.testId} className="h-[38px] border-b border-[#eef2f8]">
+            <tr key={r.id} data-testid={r.testId} className="h-[38px] border-b border-line-soft">
               {columns.map((c) => {
                 const v = r.cells[c.key];
                 const muted = v === "—" || v === "未取得";
                 const align = c.align === "right" ? "num text-right" : c.align === "center" ? "text-center" : "text-left";
                 return (
-                  <td key={c.key} className={`px-2 align-middle leading-5 whitespace-nowrap ${align} ${muted ? "text-[#8a97ad]" : "text-[#263952]"}`}>
+                  <td key={c.key} className={`px-2 align-middle leading-5 whitespace-nowrap ${align} ${muted ? "text-ink-3" : "text-ink"}`}>
                     {v}
                   </td>
                 );
@@ -571,8 +571,8 @@ function IntlTable({ columns, rows, resetKey }: { columns: IntlCol[]; rows: Intl
 function Field({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-[#5b6b85]">{k}</dt>
-      <dd className="text-[#102f5b]">{v}</dd>
+      <dt className="text-xs text-ink-2">{k}</dt>
+      <dd className="text-ink">{v}</dd>
     </div>
   );
 }
@@ -590,7 +590,7 @@ function EngView({ view }: { view: EngView }) {
     const note = known && d ? (d === scope.asOf ? "" : `状态数据截至 ${d}`) : "未取得该日项目状态";
     return (
       <div className="space-y-3" data-testid="eng-master">
-        {note ? <p className="text-sm text-[#5b6b85]">{note}</p> : null}
+        {note ? <p className="text-sm text-ink-2">{note}</p> : null}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:grid-cols-4">
           <Field k="所属单位" v={orgName(p.orgId)} />
           <Field k="项目分类" v={p.category} />
@@ -601,16 +601,16 @@ function EngView({ view }: { view: EngView }) {
           <Field k="开工日期" v={p.startDate} />
           <Field k="承包模式" v={p.delivery} />
         </dl>
-        <p className="text-xs text-[#5b6b85]">统计币种：人民币</p>
-        <details className="rounded-md border border-[#e6ecf5] px-3 py-2">
-          <summary className="cursor-pointer text-sm font-medium text-[#102f5b]">立项信息</summary>
+        <p className="text-xs text-ink-2">统计币种：人民币</p>
+        <details className="rounded-md border border-line px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-ink">立项信息</summary>
           <dl className="mt-2 grid grid-cols-2 gap-3 text-sm">
             <Field k="立项文号" v={p.approvalNo} />
             <Field k="立项日期" v={p.approvalDate} />
           </dl>
         </details>
-        <details className="rounded-md border border-[#e6ecf5] px-3 py-2">
-          <summary className="cursor-pointer text-sm font-medium text-[#102f5b]">组织团队</summary>
+        <details className="rounded-md border border-line px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-ink">组织团队</summary>
           <div className="mt-2">
             <SortTable
               columns={[
@@ -637,33 +637,33 @@ function EngView({ view }: { view: EngView }) {
     return (
       <div className="space-y-3" data-testid={kind === "adjust" ? "eng-adjust" : "eng-occupy"}>
         <div>
-          <h3 className="text-base font-semibold text-[#102f5b]">{b?.name ?? view.id}</h3>
-          <p className="text-sm text-[#5b6b85]">
+          <h3 className="text-base font-semibold text-ink">{b?.name ?? view.id}</h3>
+          <p className="text-sm text-ink-2">
             预算{word}记录 · 截至 {scope.asOf} · 单位：万元
           </p>
         </div>
         {missing ? (
-          <p className="text-[15px] text-[#5c6d88]" data-testid="eng-flow-missing">
+          <p className="text-[15px] text-ink-2" data-testid="eng-flow-missing">
             截至该日未取得{word}记录
           </p>
         ) : (
           <>
             <div className="grid grid-cols-3 gap-3 text-sm" data-testid="eng-flow-reconcile">
               <div>
-                <div className="text-[#5b6b85]">台账金额</div>
-                <div className="num text-base font-semibold text-[#102f5b]" data-testid="eng-flow-ledger">
+                <div className="text-ink-2">台账金额</div>
+                <div className="num text-base font-semibold text-ink" data-testid="eng-flow-ledger">
                   {wanCell(f.ledger)}
                 </div>
               </div>
               <div>
-                <div className="text-[#5b6b85]">已取得明细合计</div>
-                <div className="num text-base font-semibold text-[#102f5b]" data-testid="eng-flow-detail">
+                <div className="text-ink-2">已取得明细合计</div>
+                <div className="num text-base font-semibold text-ink" data-testid="eng-flow-detail">
                   {wanCell(f.detail)}
                 </div>
               </div>
               <div>
-                <div className="text-[#5b6b85]">差额</div>
-                <div className="num text-base font-semibold text-[#102f5b]" data-testid="eng-flow-gap">
+                <div className="text-ink-2">差额</div>
+                <div className="num text-base font-semibold text-ink" data-testid="eng-flow-gap">
                   {f.ledger != null && f.detail != null && f.gap == null ? wanCell(0) : wanCell(f.gap)}
                 </div>
               </div>
@@ -715,8 +715,8 @@ function EngView({ view }: { view: EngView }) {
     }));
     return (
       <div className="space-y-3" data-testid="eng-inbuild">
-        <h3 className="text-base font-semibold text-[#102f5b]">在建项目 · {orgName(view.node)}</h3>
-        <p className="text-sm text-[#5b6b85]">按项目唯一标识计数。合计 {inBuild.length} 个，所属单位相加等于合计。</p>
+        <h3 className="text-base font-semibold text-ink">在建项目 · {orgName(view.node)}</h3>
+        <p className="text-sm text-ink-2">按项目唯一标识计数。合计 {inBuild.length} 个，所属单位相加等于合计。</p>
         <SortTable
           columns={[
             { key: "org", label: "所属单位", width: "70%" },
@@ -731,7 +731,7 @@ function EngView({ view }: { view: EngView }) {
   const list = inBuild.filter((p) => p.orgId === view.node);
   return (
     <div className="space-y-3" data-testid="eng-inbuild-list">
-      <h3 className="text-base font-semibold text-[#102f5b]">{orgName(view.node)} · 在建项目</h3>
+      <h3 className="text-base font-semibold text-ink">{orgName(view.node)} · 在建项目</h3>
       <SortTable
         columns={[
           { key: "name", label: "项目名称", width: "40%" },

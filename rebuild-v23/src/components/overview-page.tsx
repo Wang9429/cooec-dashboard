@@ -75,8 +75,8 @@ const OV_CSS = `
 `;
 
 const NUM_FONT: CSSProperties = { fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fontWeight: 500 };
-const MUTED = "#c5d4e8";
-const BLUE = "#2F6FE4";
+const MUTED = "#C7D5E8";
+const BLUE = "#2563EB";
 
 function metricText(m: Metric, compact: boolean) {
   if (m.value == null) return { text: "—", hint: m.statusText || "未取得" };
@@ -108,7 +108,7 @@ function Num({ value, unit, color, size }: { value: string; unit?: string; color
         {value}
       </span>
       {unit && value !== "—" ? (
-        <span className="leading-none font-medium text-[#5c6f88]" style={{ fontSize: "var(--ov-unit)" }}>
+        <span className="leading-none font-medium text-ink-2" style={{ fontSize: "var(--ov-unit)" }}>
           {unit}
         </span>
       ) : null}
@@ -135,27 +135,27 @@ function Card({
 }) {
   return (
     <section
-      className="flex h-full min-h-0 flex-col rounded-2xl border border-[#e3eef8] bg-white shadow-[0_8px_24px_rgba(31,78,140,0.05)]"
+      className="flex h-full min-h-0 flex-col rounded-xl border border-line bg-white shadow-card"
       style={{ padding: "var(--ov-pad-y) var(--ov-pad-x)" }}
       data-testid={testId}
     >
       <div className="flex items-center justify-between gap-3">
         <h2
-          className="flex items-center gap-2 leading-none font-semibold text-[#17325c]"
+          className="flex items-center gap-2 leading-none font-semibold text-ink"
           style={{ fontSize: "var(--ov-title)" }}
         >
-          <span className="h-4 w-1 rounded-full bg-[#2F6FE4]" />
+          <span className="h-4 w-1 rounded-full bg-brand" />
           {title}
         </h2>
         <span
-          className="flex items-center gap-3 whitespace-nowrap text-[#8aa0b8]"
+          className="flex items-center gap-3 whitespace-nowrap text-ink-3"
           style={{ fontSize: "var(--ov-meta)" }}
         >
           <span>{when}</span>
           <NavLink
             href={href}
             rebuilt={rebuilt}
-            className="inline-flex items-center gap-0.5 text-[#5c6f88] hover:text-[#2F6FE4]"
+            className="inline-flex items-center gap-0.5 text-ink-2 hover:text-brand"
           >
             查看
             <ArrowRight className="size-3.5" aria-hidden />
@@ -174,14 +174,14 @@ function HBar({ label, value, max, color }: { label: string; value: number | nul
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+        <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
           {label}
         </span>
-        <span className="num font-medium whitespace-nowrap text-[#17325c]" style={{ fontSize: "var(--ov-label)" }}>
+        <span className="num font-medium whitespace-nowrap text-ink" style={{ fontSize: "var(--ov-label)" }}>
           {value == null ? "—" : tick(value)}
         </span>
       </div>
-      <div className="mt-1.5 rounded-sm bg-[#eef3f8]" style={{ height: "var(--ov-bar)" }}>
+      <div className="mt-1.5 rounded-sm bg-panel" style={{ height: "var(--ov-bar)" }}>
         <div className="h-full rounded-sm" style={{ width: `${w}%`, background: color }} data-width={w.toFixed(2)} />
       </div>
     </div>
@@ -196,7 +196,7 @@ function Axis({ max }: { max: number }) {
         {ticks.map((t, i) => (
           <span
             key={t}
-            className={`num absolute top-0 whitespace-nowrap text-[#8aa0b8] ${i === 0 ? "left-0" : i === ticks.length - 1 ? "right-0" : "-translate-x-1/2"}`}
+            className={`num absolute top-0 whitespace-nowrap text-ink-3 ${i === 0 ? "left-0" : i === ticks.length - 1 ? "right-0" : "-translate-x-1/2"}`}
             style={{
               fontSize: "var(--ov-tick)",
               ...(i === 0 || i === ticks.length - 1 ? {} : { left: `${(t / max) * 100}%` }),
@@ -206,7 +206,7 @@ function Axis({ max }: { max: number }) {
           </span>
         ))}
       </div>
-      <div className="text-right text-[#8aa0b8]" style={{ fontSize: "var(--ov-tick)" }}>
+      <div className="text-right text-ink-3" style={{ fontSize: "var(--ov-tick)" }}>
         金额单位：万元
       </div>
     </div>
@@ -241,7 +241,7 @@ function Ring({ parts }: { parts: { key: string; balance: number; color: string 
   });
   return (
     <svg viewBox="0 0 120 120" className="block h-full w-full" aria-hidden>
-      <circle cx="60" cy="60" r="46" fill="none" stroke="#e7eef6" strokeWidth="14" />
+      <circle cx="60" cy="60" r="46" fill="none" stroke="#E6EDF5" strokeWidth="14" />
       {arcs.map((p) =>
         p.sweep > 0.001 ? (
           <path
@@ -251,10 +251,10 @@ function Ring({ parts }: { parts: { key: string; balance: number; color: string 
           />
         ) : null,
       )}
-      <text x="60" y="56" textAnchor="middle" fill="#17325c" fontSize="11" fontWeight="600">
+      <text x="60" y="56" textAnchor="middle" fill="#162F4D" fontSize="11" fontWeight="600">
         账户余额
       </text>
-      <text x="60" y="72" textAnchor="middle" fill="#6a7891" fontSize="11">
+      <text x="60" y="72" textAnchor="middle" fill="#526983" fontSize="11">
         分布
       </text>
     </svg>
@@ -274,7 +274,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
           ].map((t) => (
             <span
               key={t.top}
-              className="num absolute right-0 -translate-y-1/2 leading-none whitespace-nowrap text-[#8aa0b8]"
+              className="num absolute right-0 -translate-y-1/2 leading-none whitespace-nowrap text-ink-3"
               style={{ top: t.top, fontSize: "var(--ov-tick)" }}
             >
               {tick(t.value)}
@@ -286,9 +286,9 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="shrink-0" style={{ height: "var(--ov-head)" }} />
         <div className="relative min-h-0 flex-1">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[#e7eef6]" />
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#e7eef6]" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[#e7eef6]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-track" />
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-track" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-track" />
           <div className="absolute inset-0 flex items-stretch justify-center gap-3">
             {items.map((it) => {
               const ratioV = it.value == null || max <= 0 ? 0 : Math.max(0, it.value / max);
@@ -300,7 +300,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
                     style={{ width: "var(--ov-vbar)", height: `${h * 100}%`, minHeight: it.value === 0 ? 2 : undefined }}
                   >
                     <div
-                      className="num absolute left-1/2 -translate-x-1/2 font-medium whitespace-nowrap text-[#17325c]"
+                      className="num absolute left-1/2 -translate-x-1/2 font-medium whitespace-nowrap text-ink"
                       style={{ bottom: "calc(100% + 10px)", fontSize: "var(--ov-bar-label)" }}
                       data-bar-label={it.value == null ? "" : tick(it.value)}
                     >
@@ -323,7 +323,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
           {items.map((it) => (
             <div
               key={it.label}
-              className="flex min-w-0 flex-1 items-start justify-center text-center leading-4 text-[#5c6f88]"
+              className="flex min-w-0 flex-1 items-start justify-center text-center leading-4 text-ink-2"
               style={{ fontSize: "var(--ov-label)" }}
             >
               {it.label}
@@ -337,7 +337,7 @@ function VBars({ items, max }: { items: { label: string; value: number | null; c
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <div className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+    <div className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
       {children}
     </div>
   );
@@ -345,7 +345,7 @@ function Label({ children }: { children: ReactNode }) {
 
 function Meta({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
-    <div className="mt-1 text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }} data-testid={testId}>
+    <div className="mt-1 text-ink-3" style={{ fontSize: "var(--ov-meta)" }} data-testid={testId}>
       {children}
     </div>
   );
@@ -377,7 +377,7 @@ export function OverviewPage() {
       key,
       balance: balMissing ? null : (b?.balance ?? 0),
       share: balMissing ? null : (b?.share ?? 0),
-      color: key === "财务公司" ? "#3DDBD0" : BLUE,
+      color: key === "财务公司" ? "#0EA5A0" : BLUE,
     };
   });
   const w = reportWindow(scope.asOf);
@@ -455,21 +455,21 @@ export function OverviewPage() {
             <div data-testid="ov-inv-comp">
               <Label>本年累计完成投资</Label>
               <div className="mt-1">
-                <Num value={comp.text} unit="万元" color="#17325c" size="var(--ov-hero)" />
+                <Num value={comp.text} unit="万元" color="#162F4D" size="var(--ov-hero)" />
               </div>
               {comp.hint ? <Meta>{comp.hint}</Meta> : null}
             </div>
             <div data-testid="ov-inv-count">
               <Label>年度计划项目数</Label>
               <div className="mt-1">
-                <Num value={count.text} unit="个" color="#17325c" size="var(--ov-hero)" />
+                <Num value={count.text} unit="个" color="#162F4D" size="var(--ov-hero)" />
               </div>
               {count.hint ? <Meta>{count.hint}</Meta> : null}
             </div>
           </div>
-          <div className="flex min-h-0 flex-col border-l border-[#e7eef6] pl-4">
+          <div className="flex min-h-0 flex-col border-l border-track pl-4">
             <div className="flex items-baseline justify-between gap-2" data-testid="ov-inv-rate">
-              <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+              <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
                 年度计划执行率
               </span>
               <Num value={invRate == null ? "—" : fmt(invRate, 2)} unit="%" color={BLUE} size="var(--ov-rate)" />
@@ -498,7 +498,7 @@ export function OverviewPage() {
                 <Num
                   value={bal.balance == null ? "—" : fmtWan(toWan(bal.balance))}
                   unit="万元"
-                  color="#17325c"
+                  color="#162F4D"
                   size="var(--ov-hero)"
                 />
               </div>
@@ -514,9 +514,9 @@ export function OverviewPage() {
                     data-testid={p.key === "商业银行" ? "ov-fund-bank" : "ov-fund-finance"}
                   >
                     <span className="size-2 rounded-full" style={{ background: p.color }} />
-                    <span className="text-[#5c6f88]">{p.key}</span>
-                    <span className="num text-[#5c6f88]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
-                    <span className="num font-medium whitespace-nowrap text-[#17325c]">
+                    <span className="text-ink-2">{p.key}</span>
+                    <span className="num text-ink-2">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
+                    <span className="num font-medium whitespace-nowrap text-ink">
                       {p.balance == null ? "—" : fmtWan(toWan(p.balance))}
                     </span>
                   </div>
@@ -524,7 +524,7 @@ export function OverviewPage() {
               </div>
               <div className="shrink-0" style={{ width: "var(--ov-ring)", height: "var(--ov-ring)" }} data-testid="ov-fund-ring">
                 {balMissing ? (
-                  <div className="flex h-full items-center justify-center text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }}>
+                  <div className="flex h-full items-center justify-center text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
                     未取得
                   </div>
                 ) : (
@@ -537,15 +537,15 @@ export function OverviewPage() {
               </div>
             </div>
           </div>
-          <div className="border-t border-[#e7eef6] pt-1.5">
-            <div className="text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }}>
+          <div className="border-t border-track pt-1.5">
+            <div className="text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
               财务报表期 {period}
             </div>
             <div className="mt-1 grid grid-cols-3 gap-3">
               <div data-testid="ov-fund-profit">
                 <Label>利润总额 · 累计</Label>
                 <div className="mt-1">
-                  <Num value={wanText(profit)} unit="万元" color="#17325c" size="var(--ov-aux)" />
+                  <Num value={wanText(profit)} unit="万元" color="#162F4D" size="var(--ov-aux)" />
                 </div>
               </div>
               <div data-testid="ov-fund-lev">
@@ -554,7 +554,7 @@ export function OverviewPage() {
                   <Num
                     value={lev?.value == null ? "—" : fmt(lev.value, 2)}
                     unit="%"
-                    color="#17325c"
+                    color="#162F4D"
                     size="var(--ov-aux)"
                   />
                 </div>
@@ -562,18 +562,18 @@ export function OverviewPage() {
               <div data-testid="ov-fund-ocf">
                 <Label>经营活动现金流净额 · 累计</Label>
                 <div className="mt-1">
-                  <Num value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))} unit="万元" color="#17325c" size="var(--ov-aux)" />
+                  <Num value={ocf.value == null ? "—" : fmtWan(toWan(ocf.value))} unit="万元" color="#162F4D" size="var(--ov-aux)" />
                 </div>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 border-t border-[#e7eef6] pt-1.5">
+          <div className="grid grid-cols-2 gap-4 border-t border-track pt-1.5">
             <div data-testid="ov-fund-conc">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+                <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
                   资金集中度 · 海工整体
                 </span>
-                <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#17325c" size="var(--ov-foot)" />
+                <Num value={conc.rate == null ? "—" : fmt(conc.rate * 100, 2)} unit="%" color="#162F4D" size="var(--ov-foot)" />
               </div>
               <Meta testId="ov-fund-conc-parts">
                 存款 {conc.balance == null ? "—" : fmtWan(toWan(conc.balance))} · 限额{" "}
@@ -582,10 +582,10 @@ export function OverviewPage() {
             </div>
             <div data-testid="ov-fund-due">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-label)" }}>
+                <span className="text-ink-2" style={{ fontSize: "var(--ov-label)" }}>
                   逾期未付款 · 全部企业
                 </span>
-                <Num value={dueText} unit="万元" color="#17325c" size="var(--ov-foot)" />
+                <Num value={dueText} unit="万元" color="#162F4D" size="var(--ov-foot)" />
               </div>
               {dueHint ? <Meta testId="ov-fund-due-hint">{dueHint}</Meta> : null}
             </div>
@@ -594,7 +594,7 @@ export function OverviewPage() {
       </Card>
 
       <Card title="国际化业务" when={intlWhen} href={link("/international-business/")} rebuilt={false} testId="ov-intl">
-        <div className="mb-1 flex items-center justify-end gap-3 text-[#8aa0b8]" style={{ fontSize: "var(--ov-meta)" }}>
+        <div className="mb-1 flex items-center justify-end gap-3 text-ink-3" style={{ fontSize: "var(--ov-meta)" }}>
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm" style={{ background: MUTED }} />
             计划 / 目标
@@ -653,27 +653,27 @@ export function OverviewPage() {
       >
         <div className="flex min-h-0 flex-col">
           <div
-            className="flex items-center gap-3 rounded-xl bg-[#f3f7fb] px-4"
+            className="flex items-center gap-3 rounded-xl bg-panel px-4"
             style={{ height: "var(--ov-strip)" }}
             data-testid="ov-eng-n"
             data-known={statusKnown ? "1" : "0"}
             data-count={statusKnown ? String(building) : ""}
           >
             <span
-              className="flex items-center justify-center rounded-lg bg-white text-[#2F6FE4]"
+              className="flex items-center justify-center rounded-lg bg-white text-brand"
               style={{ width: "var(--ov-icon)", height: "var(--ov-icon)" }}
             >
               <LayoutGrid className="size-5" aria-hidden />
             </span>
-            <span className="text-[#17325c]" style={{ fontSize: "var(--ov-label)" }}>
+            <span className="text-ink" style={{ fontSize: "var(--ov-label)" }}>
               在建项目数
             </span>
             <span className="ml-auto flex items-baseline gap-1 whitespace-nowrap">
-              <span className="num leading-none text-[#17325c]" style={{ ...NUM_FONT, fontSize: "var(--ov-eng-num)" }}>
+              <span className="num leading-none text-ink" style={{ ...NUM_FONT, fontSize: "var(--ov-eng-num)" }}>
                 {statusKnown ? String(building) : "—"}
               </span>
               {statusKnown ? (
-                <span className="text-[#5c6f88]" style={{ fontSize: "var(--ov-unit)" }}>
+                <span className="text-ink-2" style={{ fontSize: "var(--ov-unit)" }}>
                   个
                 </span>
               ) : null}
@@ -682,15 +682,15 @@ export function OverviewPage() {
           {statusKnown ? null : <Meta>未取得该日项目状态</Meta>}
           <div style={{ marginTop: "var(--ov-eng-gap)" }} data-testid="ov-eng-prog">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[#17325c]" style={{ fontSize: "var(--ov-label)" }}>
+              <span className="text-ink" style={{ fontSize: "var(--ov-label)" }}>
                 收入合同累计开具进度
               </span>
               <Num value={progPct == null ? "—" : fmt(progPct, 2)} unit="%" color={BLUE} size="var(--ov-eng-pct)" />
             </div>
-            <div className="mt-3 overflow-hidden rounded-full bg-[#d9e4f0]" style={{ height: "var(--ov-prog)" }}>
-              <div className="h-full rounded-full bg-[#2F6FE4]" style={{ width: `${progFill}%` }} data-fill={progFill.toFixed(2)} />
+            <div className="mt-3 overflow-hidden rounded-full bg-track" style={{ height: "var(--ov-prog)" }}>
+              <div className="h-full rounded-full bg-brand" style={{ width: `${progFill}%` }} data-fill={progFill.toFixed(2)} />
             </div>
-            <div className="relative mt-1.5 h-4 text-[#8aa0b8]" style={{ fontSize: "var(--ov-tick)" }}>
+            <div className="relative mt-1.5 h-4 text-ink-3" style={{ fontSize: "var(--ov-tick)" }}>
               {[0, 25, 50, 75, 100].map((p) => (
                 <span
                   key={p}
@@ -701,13 +701,13 @@ export function OverviewPage() {
                 </span>
               ))}
             </div>
-            <div className="mt-1.5 flex gap-4 text-[#5c6f88]" style={{ fontSize: "var(--ov-meta)" }}>
+            <div className="mt-1.5 flex gap-4 text-ink-2" style={{ fontSize: "var(--ov-meta)" }}>
               <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-[#2F6FE4]" />
+                <span className="size-2 rounded-full bg-brand" />
                 已开具
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-[#d9e4f0]" />
+                <span className="size-2 rounded-full bg-track" />
                 未开具
               </span>
             </div>

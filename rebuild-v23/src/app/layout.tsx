@@ -12,7 +12,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
       <body className="antialiased">
-        <Suspense fallback={<div className="p-6 text-[#5b6b85]">正在加载…</div>}>
+        <Suspense fallback={<div className="p-6 text-ink-2">正在加载…</div>}>
           <AppShell>{children}</AppShell>
         </Suspense>
       </body>

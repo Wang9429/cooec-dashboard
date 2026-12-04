@@ -41,8 +41,8 @@ import { EChart, trendOption } from "./echart";
 import { DialogContent, DialogHeader, DialogRoot, DialogTitle } from "./overlays";
 import { Empty, Segmented } from "./ui";
 
-const PLAN_COLOR = "#2457a7";
-const COMP_COLOR = "#279fb3";
+const PLAN_COLOR = "#2563EB";
+const COMP_COLOR = "#0EA5A0";
 
 const amount = (v: number | null) => (v == null ? "未取得" : fmt(v, 2));
 const barWidth = (v: number | null, scale: number) => (v == null || scale <= 0 || v <= 0 ? "0%" : `${Math.min(100, (v / scale) * 100)}%`);
@@ -62,12 +62,12 @@ function ExecBars({ items, scale, onOpen }: { items: BarItem[]; scale: number; o
       style={{ gridTemplateColumns: "148px minmax(0,1fr) max-content max-content", gridTemplateRows: "auto repeat(4, minmax(0,1fr))" }}
     >
       <span />
-      <span className="self-center text-right text-[13px] leading-5 text-[#5b6b85]">万元</span>
-      <span className="inline-flex items-center justify-end gap-1 self-center text-[13px] leading-5 whitespace-nowrap text-[#5b6b85]">
+      <span className="self-center text-right text-[13px] leading-5 text-ink-2">万元</span>
+      <span className="inline-flex items-center justify-end gap-1 self-center text-[13px] leading-5 whitespace-nowrap text-ink-2">
         <i className="size-2 shrink-0 rounded-[2px]" style={{ background: PLAN_COLOR }} />
         年度已下达计划
       </span>
-      <span className="inline-flex items-center justify-end gap-1 self-center text-[13px] leading-5 whitespace-nowrap text-[#5b6b85]">
+      <span className="inline-flex items-center justify-end gap-1 self-center text-[13px] leading-5 whitespace-nowrap text-ink-2">
         <i className="size-2 shrink-0 rounded-[2px]" style={{ background: COMP_COLOR }} />
         年度累计完成投资额
       </span>
@@ -76,22 +76,22 @@ function ExecBars({ items, scale, onOpen }: { items: BarItem[]; scale: number; o
           key={it.name}
           type="button"
           onClick={() => onOpen(it.name)}
-          className="col-span-4 grid grid-cols-subgrid items-center rounded-md text-left hover:bg-[#f4f8fd] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+          className="col-span-4 grid grid-cols-subgrid items-center rounded-md text-left hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
           data-testid={`inv-bar-${it.name}`}
         >
-          <span className="line-clamp-2 text-[15px] leading-5 text-[#263952]" title={it.name}>
+          <span className="line-clamp-2 text-[15px] leading-5 text-ink" title={it.name}>
             {it.name}
           </span>
           <span className="flex min-w-0 flex-col justify-center gap-1" aria-hidden>
-            <span className="block h-[9px] overflow-hidden rounded-[2px] bg-[#f3f6fb]">
+            <span className="block h-[9px] overflow-hidden rounded-[2px] bg-thead">
               <span className="block h-full rounded-[2px]" style={{ width: barWidth(it.plan, scale), background: PLAN_COLOR }} />
             </span>
-            <span className="block h-[9px] overflow-hidden rounded-[2px] bg-[#f3f6fb]">
+            <span className="block h-[9px] overflow-hidden rounded-[2px] bg-thead">
               <span className="block h-full rounded-[2px]" style={{ width: barWidth(it.comp, scale), background: COMP_COLOR }} />
             </span>
           </span>
-          <span className="num text-right text-[15px] leading-5 whitespace-nowrap text-[#102f5b]">{amount(it.plan)}</span>
-          <span className="num text-right text-[15px] leading-5 whitespace-nowrap text-[#102f5b]">{amount(it.comp)}</span>
+          <span className="num text-right text-[15px] leading-5 whitespace-nowrap text-ink">{amount(it.plan)}</span>
+          <span className="num text-right text-[15px] leading-5 whitespace-nowrap text-ink">{amount(it.comp)}</span>
         </button>
       ))}
     </div>
@@ -198,12 +198,12 @@ function PhaseTable({
             ))}
           </colgroup>
           <thead>
-            <tr className="bg-[#f4f7fb] text-[13px] text-[#3e4f6d]">
+            <tr className="bg-thead text-[13px] text-ink-mid">
               {columns.map((c) => (
-                <th key={c.key} aria-label={c.name} className="h-[42px] border-b border-[#e3ebf5] px-1.5 align-middle font-semibold">
+                <th key={c.key} aria-label={c.name} className="h-[42px] border-b border-line px-1.5 align-middle font-semibold">
                   <button
                     type="button"
-                    className="inline-flex w-full items-center justify-center gap-[4px] text-center hover:text-[#102f5b]"
+                    className="inline-flex w-full items-center justify-center gap-[4px] text-center hover:text-ink"
                     onClick={() => {
                       setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }));
                       setPage(0);
@@ -219,13 +219,13 @@ function PhaseTable({
           <tbody>
             {view.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="h-[38px] px-3 text-center align-middle text-[15px] text-[#6a7891]">
+                <td colSpan={columns.length} className="h-[38px] px-3 text-center align-middle text-[15px] text-ink-2">
                   {emptyText}
                 </td>
               </tr>
             )}
             {view.map((r) => (
-              <tr key={r.id} className="h-[38px] border-b border-[#eef2f8]" data-testid={`inv-row-${r.id}`}>
+              <tr key={r.id} className="h-[38px] border-b border-line-soft" data-testid={`inv-row-${r.id}`}>
                 {columns.map((c) => (
                   <td key={c.key} title={r.title?.[c.key]} className="h-[38px] max-w-0 overflow-hidden px-2 text-center align-middle leading-5">
                     <span className={`block truncate ${c.clip ? "" : "num"}`}>{r.cells[c.key]}</span>
@@ -237,7 +237,7 @@ function PhaseTable({
         </table>
       </div>
       {sorted.length > 0 && (
-        <div className="mt-[10px] flex h-8 items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid="inv-list-pager">
+        <div className="mt-[10px] flex h-8 items-center justify-end gap-2 text-sm text-ink-mid" data-testid="inv-list-pager">
           <span>
             共 {sorted.length} 条 · 第 {cur + 1}/{pages} 页
           </span>
@@ -369,12 +369,12 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
   return (
     <section
       ref={ref}
-      className="rounded-2xl border border-[#d5e4f5] bg-white shadow-[0_8px_28px_rgba(31,78,140,0.06)] px-4 pt-1 pb-0"
+      className="rounded-xl border border-line bg-white shadow-card px-4 pt-1 pb-0"
       data-testid="inv-phase-board"
       data-phase={phase}
       data-page-size={pageSize}
     >
-      <div className="flex h-[44px] items-end justify-between gap-3 border-b border-[#e6ecf5]" data-testid="inv-phases">
+      <div className="flex h-[44px] items-end justify-between gap-3 border-b border-line" data-testid="inv-phases">
         <div role="tablist" aria-label="投资阶段" className="flex h-[44px] items-end gap-6">
           {PHASES.map((p) => (
             <button
@@ -386,8 +386,8 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
               onClick={() => setPhase(p.id)}
               className={
                 phase === p.id
-                  ? "h-[44px] border-b-2 border-[#2457a7] text-[18px] leading-none font-semibold text-[#102f5b]"
-                  : "h-[44px] border-b-2 border-transparent text-[18px] leading-none font-medium text-[#5c6d88] hover:text-[#102f5b]"
+                  ? "h-[44px] border-b-2 border-brand text-[18px] leading-none font-semibold text-ink"
+                  : "h-[44px] border-b-2 border-transparent text-[18px] leading-none font-medium text-ink-2 hover:text-ink"
               }
             >
               {p.label}
@@ -395,13 +395,13 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
           ))}
         </div>
         <div className="flex h-[44px] items-center gap-3">
-          {stageNote ? <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">{stageNote}</span> : null}
+          {stageNote ? <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{stageNote}</span> : null}
           {trendBtn ? (
             <button
               type="button"
               data-testid="inv-mid-trend-open"
               onClick={() => setTrendOpen(true)}
-              className="rounded-md px-2 py-1 text-[15px] font-medium text-[#2457a7] hover:bg-[#eef4fd]"
+              className="rounded-md px-2 py-1 text-[15px] font-medium text-brand hover:bg-brand-50"
             >
               月度趋势
             </button>
@@ -428,8 +428,8 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
                 onClick={() => setCtab(k)}
                 className={
                   midView === k
-                    ? "h-[40px] border-b-2 border-[#7aa2d6] text-[15px] font-medium text-[#102f5b]"
-                    : "h-[40px] border-b-2 border-transparent text-[15px] text-[#5c6d88] hover:text-[#102f5b]"
+                    ? "h-[40px] border-b-2 border-brand-300 text-[15px] font-medium text-ink"
+                    : "h-[40px] border-b-2 border-transparent text-[15px] text-ink-2 hover:text-ink"
                 }
               >
                 {label}
@@ -438,14 +438,14 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
         </div>
         <div className="ml-auto flex h-[40px] items-center gap-3">
           <span
-            className="text-sm whitespace-nowrap text-[#5b6b85]"
+            className="text-sm whitespace-nowrap text-ink-2"
             data-testid="inv-money-unit"
             data-month={phase === "mid" && midView === "plan" ? (compMonth ?? "") : ""}
             data-progress={phase === "mid" && midView === "progress" ? (progDate ?? "") : ""}
           >
             {unitText}
           </span>
-          <div role="tablist" aria-label="项目分类" className="inline-flex h-8 items-center rounded-lg bg-[#eef3f9] p-0.5" data-testid={`inv-${phase}-classes`}>
+          <div role="tablist" aria-label="项目分类" className="inline-flex h-8 items-center rounded-lg bg-panel p-0.5" data-testid={`inv-${phase}-classes`}>
             {(["1", "2"] as const).map((c) => (
               <button
                 key={c}
@@ -457,8 +457,8 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
                 onClick={() => setCls(c)}
                 className={
                   cls === c
-                    ? "h-7 rounded-md bg-white px-2.5 text-sm font-medium text-[#102f5b] shadow-sm"
-                    : "h-7 rounded-md px-2.5 text-sm text-[#4b5b78] hover:text-[#102f5b]"
+                    ? "h-7 rounded-md bg-white px-2.5 text-sm font-medium text-ink shadow-sm"
+                    : "h-7 rounded-md px-2.5 text-sm text-ink-mid hover:text-ink"
                 }
               >
                 {c === "1" ? "一类项目" : "二类项目"}（{counts[c]}）
@@ -658,8 +658,8 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
         <DialogContent className="max-w-[760px] sm:max-w-[760px]" data-testid="inv-mid-trend" data-trend={trendData}>
           <DialogHeader>
             <div className="flex flex-wrap items-center gap-3 pr-8">
-              <DialogTitle className="text-[18px] text-[#102f5b]">投中项目月度计划与完成</DialogTitle>
-              <span className="rounded-md bg-[#eef3f9] px-2 py-0.5 text-sm text-[#3e4f6d]">全部投中项目</span>
+              <DialogTitle className="text-[18px] text-ink">投中项目月度计划与完成</DialogTitle>
+              <span className="rounded-md bg-panel px-2 py-0.5 text-sm text-ink-mid">全部投中项目</span>
             </div>
           </DialogHeader>
           <EChart height={300} option={trendOpt} />
@@ -673,7 +673,7 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
 
 const KPIS = ["count", "plan", "comp", "rate"] as const;
 const KPI_LABEL = { count: "年度计划项目数", plan: "年度指导计划额", comp: "本年累计完成投资", rate: "年度计划执行率" };
-const KPI_TONE = { count: "#2F6FE4", plan: "#3C4FA8", comp: "#0E8A84", rate: "#1C7CA6" };
+const KPI_TONE = { count: "#2563EB", plan: "#3C4FA8", comp: "#0E8A84", rate: "#1C7CA6" };
 const SERIES = ["年度已下达计划", "年度累计完成投资额"];
 
 function KpiCard({ label, m, tone, onClick }: { label: string; m: Metric; tone: string; onClick: () => void }) {
@@ -681,15 +681,15 @@ function KpiCard({ label, m, tone, onClick }: { label: string; m: Metric; tone: 
     <button
       type="button"
       onClick={onClick}
-      className="flex h-full min-w-0 flex-col justify-center rounded-2xl border border-[#e3eef8] bg-[#f7fbfe] px-2 py-2 text-left shadow-[0_8px_28px_rgba(31,78,140,0.06)] hover:border-[#8fb0e6] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+      className="flex h-full min-w-0 flex-col justify-center rounded-xl border border-line bg-panel px-2 py-2 text-left shadow-card hover:border-brand-300 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
       style={{ borderTop: `2px solid ${tone}` }}
     >
-      <span className="text-[14px] leading-[18px] text-[#17325c]">{label}</span>
+      <span className="text-[14px] leading-[18px] text-ink">{label}</span>
       <span className="num mt-1 flex items-baseline gap-1 whitespace-nowrap">
         <span className="text-[32px] leading-none font-medium" style={{ color: tone }}>
           {m.value == null ? (m.statusText ?? "—") : fmtUnit(m.value, m.unit, true)}
         </span>
-        {m.value != null && <span className="shrink-0 text-[14px] leading-none font-medium text-[#5c6f88]">{m.unit}</span>}
+        {m.value != null && <span className="shrink-0 text-[14px] leading-none font-medium text-ink-2">{m.unit}</span>}
       </span>
     </button>
   );
@@ -761,13 +761,13 @@ export function InvestmentPage() {
           ))}
         </div>
         <section
-          className="flex h-full min-w-0 flex-col rounded-2xl border border-[#d5e4f5] bg-white shadow-[0_8px_28px_rgba(31,78,140,0.06)]"
+          className="flex h-full min-w-0 flex-col rounded-xl border border-line bg-white shadow-card"
           data-testid="inv-exec-chart"
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#e6ecf5] px-3 py-1.5">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5">
             <div className="flex min-w-0 items-baseline gap-3">
-              <h2 className="shrink-0 text-[16px] font-medium text-[#102f5b]">投资计划执行情况</h2>
-              <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]" data-testid="inv-exec-span">
+              <h2 className="shrink-0 text-[16px] font-medium text-ink">投资计划执行情况</h2>
+              <span className="text-[12px] font-normal whitespace-nowrap text-ink-2" data-testid="inv-exec-span">
                 {span ?? "未取得"}
               </span>
             </div>
@@ -812,7 +812,7 @@ export function InvestmentPage() {
               <Empty text="当前范围内没有纳入本年度台账的项目" />
             )}
             {pages > 1 && (
-              <div className="flex items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid="inv-chart-pager">
+              <div className="flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid="inv-chart-pager">
                 <span>
                   共 {items.length} 个{dim === "org" ? "单位" : "类型"} · 第 {cur + 1}/{pages} 页
                 </span>

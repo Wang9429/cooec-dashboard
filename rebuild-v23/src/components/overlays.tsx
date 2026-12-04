@@ -36,7 +36,7 @@ export function Sheet({
           )}
         >
           <div className="pr-10">
-            <D.Title className="font-heading text-base font-medium text-[#102f5b]">{title}</D.Title>
+            <D.Title className="font-heading text-base font-medium text-ink">{title}</D.Title>
             {headerExtra}
           </div>
           {children}

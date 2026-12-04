@@ -1,7 +1,8 @@
 /**
  * 复刻页面对照：投资管理、国际化业务、工程项目管理在当前预览与 V2.3 原发布包中逐像素、逐文字比较，含下钻与弹窗。
  * 前提：当前预览 4180、原发布包 4173 均在运行。
- * 用法：npx tsx scripts/replica-parity.ts [--page=investment|international-business|engineering-projects] [--out=文件] [--diff=目录]
+ * 用法：npx tsx scripts/replica-parity.ts [--page=investment|international-business|engineering-projects] [--out=文件] [--diff=目录] [--text-only]
+ *   --text-only：美化阶段只核对文字、操作结果与页面尺寸，不比较像素颜色。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,6 +17,7 @@ const only = arg("page");
 const out = arg("out");
 const diffDir = arg("diff");
 const sizesArg = arg("sizes");
+const textOnly = process.argv.includes("--text-only");
 
 /** 操作：CSS 选择器，或 "text=文字"（点击文字完全相同的可点击元素），"select=选择器|选项序号"，或 "wait=毫秒" */
 interface Scenario {
@@ -184,12 +186,12 @@ async function main() {
       const [a, b] = [await grab(browser, ORIGINAL + p, w, h, steps), await grab(browser, CURRENT + p, w, h, steps)];
       const px = await pixelDiff(a.png, b.png);
       const td = textDiff(a.text, b.text);
-      const ok = px.n === 0 && !td && a.error === b.error;
+      const ok = (textOnly || px.n === 0) && !td && a.error === b.error;
       total += 1;
       if (!ok) failed += 1;
       const label = `${w}x${h} ${p}${steps.length ? ` [${steps.join(" → ")}]` : ""}`;
       lines.push(
-        `${ok ? "SAME" : "DIFF"} ${label}${px.n ? ` 像素差 ${px.n < 0 ? px.sizes : px.n}` : ""}${td ? ` 文字 ${td}` : ""}${a.error || b.error ? ` 操作 原:${a.error} 现:${b.error}` : ""}`,
+        `${ok ? "SAME" : "DIFF"} ${label}${px.n && !textOnly ? ` 像素差 ${px.n < 0 ? px.sizes : px.n}` : ""}${textOnly && px.n < 0 ? ` 尺寸 ${px.sizes}` : ""}${td ? ` 文字 ${td}` : ""}${a.error || b.error ? ` 操作 原:${a.error} 现:${b.error}` : ""}`,
       );
       if (!ok && diffDir) {
         const base = path.join(diffDir, `${String(total).padStart(3, "0")}-${w}`);

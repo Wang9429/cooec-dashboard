@@ -7,12 +7,12 @@ import { classBoard, filingRows, investorMix, paginate, type ClassBoard, type Fi
 import { useScope } from "@/lib/scope";
 
 /** 出资人扇区配色：按出资比例从高到低依次取色，以页面主色蓝为首。 */
-const INVESTOR_COLORS = ["#2F6FE4", "#74AEF5", "#14A398", "#BDD3F3", "#E6B325", "#7A4EA3", "#5e6d82"];
-const UNCOVERED = "#dfe6ef";
+const INVESTOR_COLORS = ["#2563EB", "#7DA8F5", "#0EA5A0", "#C2D6FB", "#E6B325", "#7A4EA3", "#5e6d82"];
+const UNCOVERED = "#E2EAF3";
 
 const STATUS_STYLE: Record<string, string> = {
   完成: "bg-[#e5f6ec] text-[#1c8a4a]",
-  办理中: "bg-[#e7f0ff] text-[#2F6FE4]",
+  办理中: "bg-brand-50 text-brand",
   终止: "bg-[#eef1f4] text-[#6b778c]",
 };
 
@@ -47,7 +47,7 @@ const luminance = (hex: string) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const DARK_TEXT = "#14305a";
+const DARK_TEXT = "#162F4D";
 /** 扇区内文字取白色与深蓝中对比度较高者。 */
 const labelColor = (fill: string) => {
   const l = luminance(fill);
@@ -116,8 +116,8 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
       <svg viewBox="16 16 188 188" className="aspect-square h-[85%] min-h-0 min-w-0 shrink">
         {state ? (
           <>
-            <circle cx="110" cy="110" r="78" fill="none" stroke="#e6edf6" strokeWidth="28" />
-            <text x="110" y="114" textAnchor="middle" className="fill-[#5b6b85] text-[13px]" data-testid="prop-investor-state">
+            <circle cx="110" cy="110" r="78" fill="none" stroke="#E6EDF5" strokeWidth="28" />
+            <text x="110" y="114" textAnchor="middle" className="fill-ink-2 text-[13px]" data-testid="prop-investor-state">
               {state}
             </text>
           </>
@@ -157,7 +157,7 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
       {parts.length > 0 && (
         <ul
           data-testid="prop-investor-legend"
-          className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-2.5 text-[13px] text-[#3e4f6d] min-[1440px]:gap-y-3 min-[1440px]:text-[14px] min-[1800px]:gap-x-2.5 min-[1800px]:gap-y-4 min-[1800px]:text-[16px]"
+          className="grid shrink-0 grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-2.5 text-[13px] text-ink-mid min-[1440px]:gap-y-3 min-[1440px]:text-[14px] min-[1800px]:gap-x-2.5 min-[1800px]:gap-y-4 min-[1800px]:text-[16px]"
         >
           {parts.map((p) => (
             <li key={p.key} className="col-span-3 grid grid-cols-subgrid items-center">
@@ -165,7 +165,7 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
               <span className="truncate" title={p.label}>
                 {p.label}
               </span>
-              <span className="num pl-4 text-right font-medium text-[#17325c]">{pct(p.percent)}</span>
+              <span className="num pl-4 text-right font-medium text-ink">{pct(p.percent)}</span>
             </li>
           ))}
         </ul>
@@ -176,9 +176,9 @@ function InvestorDonut({ mix }: { mix: InvestorMix }) {
 
 function ClassTable({ board }: { board: ClassBoard }) {
   return (
-    <table data-testid="prop-class" className="h-full w-full table-fixed border-separate border-spacing-0 text-[13px] text-[#17325c]">
+    <table data-testid="prop-class" className="h-full w-full table-fixed border-separate border-spacing-0 text-[13px] text-ink">
       <thead>
-        <tr className="bg-[#5e6d82] text-white">
+        <tr className="bg-thead text-ink-mid">
           <th className="w-[8%] px-2 py-1 text-center font-medium">序号</th>
           <th className="w-[48%] px-2 py-1 text-center font-medium">与国家出资企业关系</th>
           <th className="w-[14%] px-2 py-1 text-center font-medium">户数</th>
@@ -191,14 +191,14 @@ function ClassTable({ board }: { board: ClassBoard }) {
       </thead>
       <tbody>
         {board.rows.map((r, i) => (
-          <tr key={r.relation} className="border-b border-[#eef2f7] odd:bg-[#f8fbfe]">
+          <tr key={r.relation} className="border-b border-line-soft">
             <td className="px-2 py-0.5 text-center leading-5">{i + 1}</td>
             <td className="px-2 py-0.5 text-center leading-5">{r.relation}</td>
             <td className="num px-2 py-0.5 text-center leading-5">{board.covered ? r.count : "—"}</td>
             <td className="num px-2 py-0.5 text-right leading-5">{wan(board.covered ? r.centralWan : null)}</td>
           </tr>
         ))}
-        <tr className="bg-[#f3f6fb] font-semibold">
+        <tr className="bg-thead font-semibold">
           <td className="px-2 py-0.5 text-center leading-5" colSpan={2}>
             合计
           </td>
@@ -215,11 +215,11 @@ function ClassTable({ board }: { board: ClassBoard }) {
 }
 
 const UPPER_CARD =
-  "flex min-h-0 min-w-0 flex-col rounded-md border border-[#e4ebf5] bg-white px-4 py-2.5 shadow-[0_8px_22px_rgba(30,74,143,0.05)]";
+  "flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-white px-4 py-2.5 shadow-card";
 
 const MATTER_HEAD = (
   <thead>
-    <tr className="bg-[#5e6d82] text-white">
+    <tr className="bg-thead text-ink-mid">
       <th className="w-[16%] px-2 py-2.5 text-center font-medium">企业名称</th>
       <th className="w-[15%] px-2 py-2.5 text-center font-medium">登记类型</th>
       <th className="w-[57%] px-3 py-2.5 text-left font-medium">事项内容</th>
@@ -227,12 +227,12 @@ const MATTER_HEAD = (
     </tr>
   </thead>
 );
-const MATTER_TABLE = "w-full table-fixed border-separate border-spacing-0 text-[14px] text-[#17325c]";
+const MATTER_TABLE = "w-full table-fixed border-separate border-spacing-0 text-[14px] text-ink";
 
 /** 事项内容按申请原文完整展示，长文本在单元格内换行。 */
 function FilingTr({ row }: { row: FilingRow }) {
   return (
-    <tr className="border-b border-[#eef2f7] align-top odd:bg-[#f8fbfe]">
+    <tr className="border-b border-line-soft align-top">
       <td className="px-2 py-3 text-center">{orgDisplayName(row.filing.orgId)}</td>
       <td className="px-2 py-3 text-center">{row.filing.type}</td>
       <td className="px-3 py-3 text-left leading-6 break-words whitespace-pre-wrap" data-testid="prop-matter-text">
@@ -292,12 +292,12 @@ export function PropertyPage() {
       >
         <section data-testid="prop-investors" className={UPPER_CARD}>
           <div className="mb-1.5 flex items-center gap-2">
-            <h2 className="flex shrink-0 items-center gap-2 text-[15px] font-semibold text-[#17325c]">
-              <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
+            <h2 className="flex shrink-0 items-center gap-2 text-[15px] font-semibold text-ink">
+              <span className="h-4 w-1 rounded bg-brand" />
               出资人构成
             </h2>
             {mix.kind !== "na" ? (
-              <span data-testid="prop-investor-subject" className="ml-auto truncate text-[13px] font-normal text-[#5c6f88]">
+              <span data-testid="prop-investor-subject" className="ml-auto truncate text-[13px] font-normal text-ink-2">
                 {mix.entityName}
                 {mix.kind === "ok" ? ` · 数据截至 ${mix.asOf}` : ""}
               </span>
@@ -307,12 +307,12 @@ export function PropertyPage() {
         </section>
         <section data-testid="prop-class-card" className={UPPER_CARD}>
           <div className="mb-1.5 flex items-center gap-2">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#17325c]">
-              <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+              <span className="h-4 w-1 rounded bg-brand" />
               企业类型——与国家出资企业关系
             </h2>
             {board.covered && board.asOf ? (
-              <span data-testid="prop-class-asof" className="ml-auto text-[13px] font-normal text-[#5c6f88]">
+              <span data-testid="prop-class-asof" className="ml-auto text-[13px] font-normal text-ink-2">
                 数据截至 {board.asOf}
               </span>
             ) : null}
@@ -322,14 +322,14 @@ export function PropertyPage() {
           </div>
         </section>
       </div>
-      <section className="flex min-h-0 flex-1 flex-col rounded-md border border-[#e4ebf5] bg-white px-4 py-3 shadow-[0_8px_22px_rgba(30,74,143,0.05)]">
-        <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-[#17325c]">
-          <span className="h-4 w-1 rounded bg-[#2F6FE4]" />
+      <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-white px-4 py-3 shadow-card">
+        <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <span className="h-4 w-1 rounded bg-brand" />
           产权登记事项
         </h2>
         <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden">
           {rows.length === 0 ? (
-            <div data-testid="prop-matters-empty" className="flex h-full items-center justify-center text-sm text-[#5b6b85]">
+            <div data-testid="prop-matters-empty" className="flex h-full items-center justify-center text-sm text-ink-2">
               截至该日没有已发起的产权登记事项
             </div>
           ) : (
@@ -354,13 +354,13 @@ export function PropertyPage() {
           )}
         </div>
         {rows.length > 0 && (
-          <div className="mt-2 flex items-center justify-end gap-2 text-sm text-[#5c6f88]">
+          <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-2">
             <span>
               共 {rows.length} 条 · 第 {page + 1}/{pages} 页
             </span>
             <button
               type="button"
-              className="rounded border border-[#d5e0ee] px-2 py-1 disabled:opacity-40"
+              className="rounded border border-line px-2 py-1 disabled:opacity-40"
               disabled={page === 0}
               onClick={() => goPage(page - 1)}
             >
@@ -371,7 +371,7 @@ export function PropertyPage() {
                 key={i}
                 type="button"
                 className={
-                  i === page ? "min-w-7 rounded bg-[#2F6FE4] px-2 py-1 text-white" : "min-w-7 rounded border border-[#d5e0ee] px-2 py-1"
+                  i === page ? "min-w-7 rounded bg-brand px-2 py-1 text-white" : "min-w-7 rounded border border-line px-2 py-1"
                 }
                 onClick={() => goPage(i)}
               >
@@ -380,7 +380,7 @@ export function PropertyPage() {
             ))}
             <button
               type="button"
-              className="rounded border border-[#d5e0ee] px-2 py-1 disabled:opacity-40"
+              className="rounded border border-line px-2 py-1 disabled:opacity-40"
               disabled={page >= pages - 1}
               onClick={() => goPage(page + 1)}
             >
@@ -389,7 +389,7 @@ export function PropertyPage() {
           </div>
         )}
       </section>
-      <div className="shrink-0 text-xs text-[#8b97ab]">只读展示 · 金额单位：万元（另注明者除外）</div>
+      <div className="shrink-0 text-xs text-ink-3">只读展示 · 金额单位：万元（另注明者除外）</div>
     </div>
   );
 }

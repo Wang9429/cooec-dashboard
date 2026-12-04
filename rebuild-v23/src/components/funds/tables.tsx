@@ -33,13 +33,13 @@ export function Pager({
 }) {
   if (pages <= 1) return null;
   return (
-    <div className="mt-1 flex items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid={testId} data-fit-pager="">
+    <div className="mt-1 flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid={testId} data-fit-pager="">
       <span>
         共 {total} 条 · 第 {page + 1}/{pages} 页
       </span>
       <button
         type="button"
-        className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
         disabled={page === 0}
         onClick={() => onPage(page - 1)}
       >
@@ -47,7 +47,7 @@ export function Pager({
       </button>
       <button
         type="button"
-        className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
         disabled={page >= pages - 1}
         onClick={() => onPage(page + 1)}
       >
@@ -66,7 +66,7 @@ export function BalanceUnits({
 }) {
   return (
     <table className="w-full text-sm">
-      <thead className="text-xs text-[#5b6b85]">
+      <thead className="text-xs text-ink-2">
         <tr>
           <th className="py-1 text-left">所属单位</th>
           <th className="text-right">资金余额（万元）</th>
@@ -75,12 +75,12 @@ export function BalanceUnits({
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.id} className="border-t border-[#e6ecf5]">
+          <tr key={r.id} className="border-t border-line">
             <td className="py-1">{r.label}</td>
             <td className="num text-right">{wanText(r.value)}</td>
             <td className="text-right">
               {r.value == null ? null : (
-                <button type="button" className="text-[#2457a7]" onClick={() => onOpen(r.id, r.sub)}>
+                <button type="button" className="text-brand" onClick={() => onOpen(r.id, r.sub)}>
                   查看账户
                 </button>
               )}
@@ -103,14 +103,14 @@ export function MetricRows({
 }) {
   return (
     <div data-testid="fund-metric-sheet">
-      <p className="my-2 text-xs text-[#5b6b85]">
+      <p className="my-2 text-xs text-ink-2">
         {metric.basis} · {metric.period}
         {metric.dataDate ? ` · 数据日期 ${metric.dataDate}` : ""}
         {metric.note ? ` · ${metric.note}` : ""}
         {caption ?? ""}
       </p>
       <table className="w-full text-sm">
-        <thead className="text-xs text-[#5b6b85]">
+        <thead className="text-xs text-ink-2">
           <tr>
             <th className="py-1 text-left">所属单位</th>
             <th className="text-right">数值</th>
@@ -118,7 +118,7 @@ export function MetricRows({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t border-[#e6ecf5]">
+            <tr key={r.id} className="border-t border-line">
               <td className="py-1">{displayLabel(r.label)}</td>
               <td className="num text-right">
                 {r.metric.value == null
@@ -153,13 +153,13 @@ export function ElimTable({
 }) {
   return (
     <div data-testid="fund-elim" className="mt-3">
-      <p className="text-xs text-[#5b6b85]">{head}</p>
-      {note ? <p className="mt-1 text-xs text-[#5b6b85]">{note}</p> : null}
+      <p className="text-xs text-ink-2">{head}</p>
+      {note ? <p className="mt-1 text-xs text-ink-2">{note}</p> : null}
       {rows.length === 0 ? (
         <Empty text={empty ?? "未取得该范围的抵消明细"} />
       ) : (
         <table className="mt-2 w-full text-sm">
-          <thead className="text-xs text-[#5b6b85]">
+          <thead className="text-xs text-ink-2">
             <tr>
               <th className="py-1 text-left">所属单位</th>
               <th className="text-right">合并抵消前</th>
@@ -172,7 +172,7 @@ export function ElimTable({
             {rows.map((r) => (
               <tr
                 key={r.key}
-                className={`border-t border-[#e6ecf5] ${r.total ? "font-medium" : ""}`}
+                className={`border-t border-line ${r.total ? "font-medium" : ""}`}
                 data-testid={r.layer ? "fund-elim-layer" : r.total ? "fund-elim-total" : undefined}
                 data-org={r.orgId ?? undefined}
               >
@@ -184,7 +184,7 @@ export function ElimTable({
                   {r.expandable && r.orgId ? (
                     <button
                       type="button"
-                      className="text-[#2457a7] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+                      className="text-brand focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
                       onClick={() => onOpen(r.orgId!)}
                     >
                       查看下级
@@ -203,8 +203,8 @@ export function ElimTable({
 export function FlowUnits({ rows, onOpen }: { rows: FlowUnitRow[]; onOpen: (id: string, selfOnly: boolean) => void }) {
   return (
     <table className="w-full text-sm" data-testid="fund-flow-units">
-      <thead className="text-xs text-[#5b6b85]">
-        <tr className="border-b border-[#e6ecf5]">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
           <th className="py-1 text-left font-medium">所属单位</th>
           <th className="text-right font-medium">收款（万元）</th>
           <th className="text-right font-medium">付款（万元）</th>
@@ -213,9 +213,9 @@ export function FlowUnits({ rows, onOpen }: { rows: FlowUnitRow[]; onOpen: (id: 
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={`${r.id}-${r.selfOnly}`} className="h-10 border-b border-[#f0f3f8]">
+          <tr key={`${r.id}-${r.selfOnly}`} className="h-10 border-b border-line-soft">
             <td>
-              <button type="button" className="text-[#2457a7]" onClick={() => onOpen(r.id, r.selfOnly)}>
+              <button type="button" className="text-brand" onClick={() => onOpen(r.id, r.selfOnly)}>
                 {displayLabel(r.label)}
               </button>
             </td>
@@ -238,8 +238,8 @@ export function FlowAccounts({
 }) {
   return (
     <table className="w-full table-fixed text-sm">
-      <thead className="text-xs text-[#5b6b85]">
-        <tr className="border-b border-[#e6ecf5]">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
           <th className="py-1 text-left font-medium">所属单位</th>
           <th className="text-left font-medium">账户</th>
           <th className="text-right font-medium">收款（万元）</th>
@@ -248,14 +248,14 @@ export function FlowAccounts({
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr key={r.id} className="h-10 border-b border-[#f0f3f8]">
+          <tr key={r.id} className="h-10 border-b border-line-soft">
             <td className="truncate pr-2" title={r.acc ? orgDisplayName(r.acc.orgId) : undefined}>
               {r.acc ? orgDisplayName(r.acc.orgId) : "—"}
             </td>
             <td className="truncate pr-2">
               <button
                 type="button"
-                className="max-w-full truncate text-left text-[#2457a7]"
+                className="max-w-full truncate text-left text-brand"
                 title={r.acc?.name ?? r.id}
                 onClick={() => onOpen(r.id)}
               >
@@ -274,8 +274,8 @@ export function FlowAccounts({
 export function TxTable({ rows }: { rows: Transaction[] }) {
   return (
     <table className="w-full table-fixed text-sm" data-testid="fund-flow-tx">
-      <thead className="text-xs text-[#5b6b85]">
-        <tr className="border-b border-[#e6ecf5]">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
           <th className="w-[18%] py-1 text-left font-medium">日期</th>
           <th className="text-left font-medium">收付</th>
           <th className="text-left font-medium">对方</th>
@@ -286,7 +286,7 @@ export function TxTable({ rows }: { rows: Transaction[] }) {
       </thead>
       <tbody>
         {rows.map((t) => (
-          <tr key={t.id} className="h-10 border-b border-[#f0f3f8]" data-tx={t.id}>
+          <tr key={t.id} className="h-10 border-b border-line-soft" data-tx={t.id}>
             <td className="num">{t.date}</td>
             <td>{t.internal ? "内部划转" : t.direction === "in" ? "收款" : "付款"}</td>
             <td className="truncate pr-2" title={t.counterparty}>

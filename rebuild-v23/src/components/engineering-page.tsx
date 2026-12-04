@@ -31,10 +31,10 @@ const ratio = (v: number | null) => (v == null ? "—" : fmtPct(100 * v));
 function Stat({ testId, label, value, unit }: { testId: string; label: string; value: string; unit?: string }) {
   return (
     <div data-testid={testId} className="min-w-0">
-      <div className="text-[15px] text-[#5b6b85]">{label}</div>
-      <div className="num mt-1 text-[28px] leading-none font-semibold text-[#102f5b]">
+      <div className="text-[15px] text-ink-2">{label}</div>
+      <div className="num mt-1 text-[28px] leading-none font-semibold text-ink">
         {value}
-        {unit && <span className="ml-1 text-[14px] font-normal text-[#5b6b85]">{unit}</span>}
+        {unit && <span className="ml-1 text-[14px] font-normal text-ink-2">{unit}</span>}
       </div>
     </div>
   );
@@ -57,13 +57,13 @@ function Pager({
 }) {
   if (total <= size) return null;
   return (
-    <div className="mt-2 flex items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid={testId}>
+    <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid={testId}>
       <span>
         共 {total} 条 · 第 {page + 1}/{pages} 页
       </span>
       <button
         type="button"
-        className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
         disabled={page === 0}
         onClick={() => onPage(page - 1)}
       >
@@ -71,7 +71,7 @@ function Pager({
       </button>
       <button
         type="button"
-        className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
         disabled={page >= pages - 1}
         onClick={() => onPage(page + 1)}
       >
@@ -102,7 +102,7 @@ function usePageFollow(ids: string, pageSize: number, resetKey: string, openId: 
 function FlowCell({ id, kind, value, onOpen }: { id: string; kind: "adjust" | "occupy"; value: number | null; onOpen: () => void }) {
   return (
     <td className="num px-1.5 py-1.5 text-right">
-      <button type="button" data-testid={`${kind}-${id}`} className="text-[#2457a7] underline" onClick={onOpen}>
+      <button type="button" data-testid={`${kind}-${id}`} className="text-brand underline" onClick={onOpen}>
         {wanOrDash(value)}
       </button>
     </td>
@@ -143,7 +143,7 @@ function BudgetList({
   const view = rows.slice(cur * size, cur * size + size);
   return (
     <div data-testid="eng-budget-list" className="min-w-0">
-      <p className="mb-2 text-[13px] leading-5 text-[#6a7891]" data-testid="eng-budget-note">
+      <p className="mb-2 text-[13px] leading-5 text-ink-2" data-testid="eng-budget-note">
         经济责任制预算、控制预算零版和可用预算取不晚于截至日的节点快照。下级不必等于上级，可用预算也不是零版加调剂减占用。调剂和占用没有该日台账时显示“—”。台账与已取得明细不一致时，明细中列出台账、合计和差额。
       </p>
       <table className="w-full table-fixed border-collapse text-[15px]">
@@ -153,11 +153,11 @@ function BudgetList({
           ))}
         </colgroup>
         <thead>
-          <tr className="bg-[#f3f6fb] text-[#3e4f6d]">
+          <tr className="bg-thead text-ink-mid">
             {BUDGET_COLS.map((c) => (
               <th
                 key={c.label}
-                className={`border-b border-[#dfe6ef] px-1.5 py-2 align-bottom font-medium text-pretty ${c.right ? "text-right" : "text-left"}`}
+                className={`border-b border-line px-1.5 py-2 align-bottom font-medium text-pretty ${c.right ? "text-right" : "text-left"}`}
               >
                 {c.label}
               </th>
@@ -167,7 +167,7 @@ function BudgetList({
         <tbody>
           {view.length === 0 && (
             <tr>
-              <td colSpan={7} className="px-3 py-6 text-center text-[#6a7891]">
+              <td colSpan={7} className="px-3 py-6 text-center text-ink-2">
                 无预算数据
               </td>
             </tr>
@@ -175,10 +175,10 @@ function BudgetList({
           {view.map((r) => {
             if (!r.provided || !r.root)
               return (
-                <tr key={r.project.id} className="border-b border-[#eef2f8]" data-testid={`budget-project-${r.project.id}`} data-missing="1">
+                <tr key={r.project.id} className="border-b border-line-soft" data-testid={`budget-project-${r.project.id}`} data-missing="1">
                   <td className="px-1.5 py-1.5 text-pretty">
                     <span className="pl-5">{r.project.name}</span>
-                    <span className="mt-0.5 block pl-5 text-[13px] text-[#8a97ad]">未提供预算数据</span>
+                    <span className="mt-0.5 block pl-5 text-[13px] text-ink-3">未提供预算数据</span>
                   </td>
                   <td className="px-1.5 py-1.5 text-pretty">{orgName(r.project.orgId)}</td>
                   <td className="num px-1.5 py-1.5 text-right">—</td>
@@ -193,13 +193,13 @@ function BudgetList({
             const hasKids = r.children.length > 0;
             return (
               <Fragment key={root.id}>
-                <tr className="border-b border-[#eef2f8]" data-testid={`budget-project-${r.project.id}`}>
+                <tr className="border-b border-line-soft" data-testid={`budget-project-${r.project.id}`}>
                   <td className="px-1.5 py-1.5 text-pretty">
                     {hasKids ? (
                       <button
                         type="button"
                         data-testid={`budget-expand-${r.project.id}`}
-                        className="inline-flex items-start gap-1 text-left text-[#2457a7]"
+                        className="inline-flex items-start gap-1 text-left text-brand"
                         onClick={() => onToggle(r.project.id)}
                       >
                         {open ? <ChevronDown className="mt-0.5 size-4 shrink-0" /> : <ChevronRight className="mt-0.5 size-4 shrink-0" />}
@@ -218,7 +218,7 @@ function BudgetList({
                 </tr>
                 {open &&
                   r.children.map((c) => (
-                    <tr key={c.id} className="border-b border-[#eef2f8] bg-[#f8fbfe]" data-testid={`budget-wbs-${c.id}`}>
+                    <tr key={c.id} className="border-b border-line-soft bg-panel" data-testid={`budget-wbs-${c.id}`}>
                       <td className="px-1.5 py-1.5 pl-7 text-pretty">{c.name}</td>
                       <td className="px-1.5 py-1.5 text-pretty">{orgName(c.orgId)}</td>
                       <td className="num px-1.5 py-1.5 text-right">{wanOrDash(c.econ)}</td>
@@ -278,11 +278,11 @@ function ContractList({
           ))}
         </colgroup>
         <thead>
-          <tr className="bg-[#f3f6fb] text-[#3e4f6d]">
+          <tr className="bg-thead text-ink-mid">
             {CONTRACT_COLS.map((c) => (
               <th
                 key={c.label}
-                className={`border-b border-[#dfe6ef] px-1.5 py-1.5 align-bottom font-medium text-pretty ${c.right ? "text-right" : "text-left"}`}
+                className={`border-b border-line px-1.5 py-1.5 align-bottom font-medium text-pretty ${c.right ? "text-right" : "text-left"}`}
               >
                 {c.label}
               </th>
@@ -292,7 +292,7 @@ function ContractList({
         <tbody>
           {view.length === 0 && (
             <tr>
-              <td colSpan={6} className="px-3 py-6 text-center text-[#6a7891]">
+              <td colSpan={6} className="px-3 py-6 text-center text-ink-2">
                 无收入合同
               </td>
             </tr>
@@ -303,14 +303,14 @@ function ContractList({
             const p = pmProject(c.projectId);
             return (
               <Fragment key={c.id}>
-                <tr className="border-b border-[#eef2f8]" data-testid={`contract-${c.id}`}>
+                <tr className="border-b border-line-soft" data-testid={`contract-${c.id}`}>
                   <td className="px-1.5 py-1.5 text-pretty" title={c.name}>
                     {contractLabel(c.id, c.name)}
                   </td>
                   <td className="px-1.5 py-1.5 text-pretty">{p?.name ?? c.projectId}</td>
                   <td className="num px-1.5 py-1.5 text-right">{wan(c.total)}</td>
                   <td className="px-1.5 py-1.5 text-right">
-                    <button type="button" data-testid={`batch-${c.id}`} className="text-[#2457a7] underline" onClick={() => onToggle(c.id)}>
+                    <button type="button" data-testid={`batch-${c.id}`} className="text-brand underline" onClick={() => onToggle(c.id)}>
                       {r.plans.length}批
                     </button>
                   </td>
@@ -318,11 +318,11 @@ function ContractList({
                   <td className="num px-1.5 py-1.5 text-right">{ratio(r.progress)}</td>
                 </tr>
                 {open && (
-                  <tr className="border-b border-[#eef2f8] bg-[#f8fbfe]">
+                  <tr className="border-b border-line-soft bg-panel">
                     <td colSpan={6} className="px-3 py-2">
                       <table className="w-full table-fixed text-[15px]" data-testid={`plans-${c.id}`}>
                         <thead>
-                          <tr className="text-[#5b6b85]">
+                          <tr className="text-ink-2">
                             <th className="py-1 text-left font-medium">批次</th>
                             <th className="py-1 text-left font-medium">计划收款日期</th>
                             <th className="py-1 text-right font-medium">计划收款金额</th>
@@ -500,14 +500,14 @@ export function EngineeringPage() {
 
   return (
     <div className="min-w-0 space-y-3" data-testid="eng-page">
-      <div className="text-[15px] text-[#5b6b85]">单位：万元 · 合成数据</div>
+      <div className="text-[15px] text-ink-2">单位：万元 · 合成数据</div>
       <div className="grid min-w-0 gap-3 xl:grid-cols-2">
         <Card
           className="min-w-0"
           compact
           bodyClass="px-4 py-2"
           title="在建项目分布"
-          extra={statusNote ? <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">{statusNote}</span> : undefined}
+          extra={statusNote ? <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{statusNote}</span> : undefined}
         >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <button
@@ -524,9 +524,9 @@ export function EngineeringPage() {
                 setEtab("overview");
               }}
             >
-              <span className="text-[15px] text-[#5b6b85]">系统内在建项目数 </span>
-              <span className="num text-[36px] leading-none font-semibold text-[#102f5b]">{inBuild ? inBuild.length : "—"}</span>
-              {inBuild ? <span className="ml-1 text-[15px] text-[#5b6b85]">个</span> : null}
+              <span className="text-[15px] text-ink-2">系统内在建项目数 </span>
+              <span className="num text-[36px] leading-none font-semibold text-ink">{inBuild ? inBuild.length : "—"}</span>
+              {inBuild ? <span className="ml-1 text-[15px] text-ink-2">个</span> : null}
             </button>
             <Segmented
               size="sm"
@@ -569,7 +569,7 @@ export function EngineeringPage() {
               <Empty text="当前组织无在建项目" />
             )
           ) : (
-            <p className="py-6 text-[15px] text-[#5c6d88]" data-testid="eng-status-missing">
+            <p className="py-6 text-[15px] text-ink-2" data-testid="eng-status-missing">
               未取得该截至日的项目状态
             </p>
           )}
@@ -581,7 +581,7 @@ export function EngineeringPage() {
           title="收入合同概况"
           extra={
             invoiceNote ? (
-              <span data-testid="eng-invoice-asof" className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">
+              <span data-testid="eng-invoice-asof" className="text-[12px] font-normal whitespace-nowrap text-ink-2">
                 {invoiceNote}
               </span>
             ) : undefined
@@ -614,15 +614,15 @@ export function EngineeringPage() {
             ]}
           />
           <div className="flex flex-wrap items-center gap-2">
-            {etab === "budget" && snapNote ? <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">{snapNote}</span> : null}
+            {etab === "budget" && snapNote ? <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{snapNote}</span> : null}
             {etab !== "budget" && etab !== "contract" && statusNote ? (
-              <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">{statusNote}</span>
+              <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{statusNote}</span>
             ) : null}
-            <label className="flex items-center gap-1 text-sm text-[#3e4f6d]">
+            <label className="flex items-center gap-1 text-sm text-ink-mid">
               项目
               <select
                 aria-label="项目"
-                className="h-8 max-w-48 rounded-md border border-[#dfe6ef] bg-white px-2"
+                className="h-8 max-w-48 rounded-md border border-line bg-white px-2"
                 value={proj}
                 onChange={(e) => setEproj(e.target.value || null)}
               >
@@ -634,11 +634,11 @@ export function EngineeringPage() {
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-1 text-sm text-[#3e4f6d]">
+            <label className="flex items-center gap-1 text-sm text-ink-mid">
               状态
               <select
                 aria-label="项目状态"
-                className="h-8 rounded-md border border-[#dfe6ef] bg-white px-2 disabled:bg-[#f4f7fb]"
+                className="h-8 rounded-md border border-line bg-white px-2 disabled:bg-panel"
                 value={status}
                 disabled={!known}
                 onChange={(e) => setEstat(e.target.value || null)}

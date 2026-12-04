@@ -1,6 +1,6 @@
 export function DataNotes() {
   return (
-    <div className="space-y-2.5 text-[15px] leading-relaxed text-[#263952]">
+    <div className="space-y-2.5 text-[15px] leading-relaxed text-ink">
       <p>本屏数据为合成数据，不含真实企业信息，未接入业务系统。</p>
       <p>
         只读展示。组织与数据日期以页面上方的筛选为准；顶部日期是查看基准日。财务报表用报表期末不晚于该日的月报，页面显示实际报表期。日度余额用所选日快照。收付款的当日是所选当天，当月累计是当月1日至所选日，内部划转不计入。

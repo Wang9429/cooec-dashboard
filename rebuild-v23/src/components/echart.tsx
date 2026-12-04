@@ -28,12 +28,21 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export const CHART_COLORS = ["#2F6FE4", "#3DDBD0", "#7EB6FF", "#1AA6B7", "#8FD3FF", "#5C7CFA", "#9fc9dc", "#2457a7"];
+export const CHART_COLORS = ["#2563EB", "#0EA5A0", "#7DA8F5", "#2BB5AE", "#A9C8FA", "#4F6FE0", "#9DCFD0", "#1E40AF"];
 
 const AXIS = {
-  axisLine: { lineStyle: { color: "#c3cfe0" } },
-  axisLabel: { color: "#263952", fontSize: 14 },
-  splitLine: { lineStyle: { color: "#edf1f7" } },
+  axisLine: { lineStyle: { color: "#D3DFEC" } },
+  axisLabel: { color: "#526983", fontSize: 14 },
+  splitLine: { lineStyle: { color: "#EDF2F8" } },
+};
+
+const TOOLTIP = {
+  backgroundColor: "#fff",
+  borderColor: "#E2EAF3",
+  borderWidth: 1,
+  padding: [8, 12],
+  textStyle: { color: "#162F4D", fontSize: 13 },
+  extraCssText: "border-radius:8px;box-shadow:0 6px 20px rgba(16,45,80,0.12);",
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -75,7 +84,11 @@ export function EChart({
     };
   }, []);
   useEffect(() => {
-    chart.current?.setOption({ color: CHART_COLORS, textStyle: { fontFamily: "inherit" }, animationDuration: 300, ...option }, true);
+    const tooltip = option.tooltip ? { ...TOOLTIP, ...option.tooltip } : undefined;
+    chart.current?.setOption(
+      { color: CHART_COLORS, textStyle: { fontFamily: "inherit" }, animationDuration: 300, ...option, ...(tooltip ? { tooltip } : {}) },
+      true,
+    );
   }, [option]);
   return <div ref={el} className={className} style={{ height, width: "100%", cursor: onClick ? "pointer" : undefined }} />;
 }
@@ -138,12 +151,12 @@ export function hbarOption(
     },
     legend:
       series.length > 1
-        ? { top: 0, right: 0, textStyle: { color: "#3e4f6d", fontSize: 14 }, itemWidth: 14, itemHeight: 8 }
+        ? { top: 0, right: 0, textStyle: { color: "#34506E", fontSize: 14 }, itemWidth: 14, itemHeight: 8 }
         : undefined,
     tooltip,
     xAxis: {
       type: "value",
-      ...(o?.valueAxisName ? { name: o.valueAxisName, nameGap: 14, nameTextStyle: { color: "#5b6b85", fontSize: 14 } } : {}),
+      ...(o?.valueAxisName ? { name: o.valueAxisName, nameGap: 14, nameTextStyle: { color: "#526983", fontSize: 14 } } : {}),
       ...AXIS,
       ...(o?.splitNumber ? { splitNumber: o.splitNumber } : {}),
       ...(o?.integer ? { minInterval: 1 } : {}),
@@ -158,7 +171,7 @@ export function hbarOption(
       axisLabel: {
         ...AXIS.axisLabel,
         fontSize: 15,
-        color: "#263952",
+        color: "#162F4D",
         ...(o?.labelWidth ? { width: o.labelWidth, overflow: o.labelOverflow ?? "break", lineHeight: 15 } : {}),
       },
       splitLine: { show: false },
@@ -168,7 +181,7 @@ export function hbarOption(
       type: "bar",
       stack: stacked ? "a" : undefined,
       data: items.map((i) => i.values[si]),
-      itemStyle: { color: (p: any) => (o?.highlightIndex === p.dataIndex ? "#102f5b" : CHART_COLORS[si % CHART_COLORS.length]) },
+      itemStyle: { color: (p: any) => (o?.highlightIndex === p.dataIndex ? "#162F4D" : CHART_COLORS[si % CHART_COLORS.length]) },
       barMaxWidth: 18,
       label:
         stacked && si !== series.length - 1
@@ -176,7 +189,7 @@ export function hbarOption(
           : {
               show: true,
               position: "right",
-              color: "#3e4f6d",
+              color: "#34506E",
               fontSize: 14,
               formatter: (p: any) =>
                 p.value == null
@@ -198,7 +211,7 @@ export function trendOption(t: TrendData, o: { consistentMoney?: boolean; stack?
   const tick = o.consistentMoney && t.unit === "万元" ? (v: number) => fmt(v, Math.abs(v) >= 100 ? 0 : 2) : axisFormatter(t.unit);
   return {
     grid: { left: 56, right: 18, top: 36, bottom: 28 },
-    legend: { top: 0, right: 0, textStyle: { color: "#3e4f6d", fontSize: 14 }, itemWidth: 14, itemHeight: 8 },
+    legend: { top: 0, right: 0, textStyle: { color: "#34506E", fontSize: 14 }, itemWidth: 14, itemHeight: 8 },
     tooltip: {
       trigger: "axis",
       valueFormatter: (v: any) => (v == null ? "未覆盖" : `${fmt(Number(v), 2)} ${t.unit}`),
@@ -207,7 +220,7 @@ export function trendOption(t: TrendData, o: { consistentMoney?: boolean; stack?
     yAxis: {
       type: "value",
       name: t.unit,
-      nameTextStyle: { color: "#5b6b85", fontSize: 14, align: "right" },
+      nameTextStyle: { color: "#526983", fontSize: 14, align: "right" },
       ...AXIS,
       axisLabel: { ...AXIS.axisLabel, formatter: tick },
     },
@@ -219,8 +232,8 @@ export function trendOption(t: TrendData, o: { consistentMoney?: boolean; stack?
       stack: o.stack && l.type === "bar" ? "total" : undefined,
       barMaxWidth: 26,
       symbolSize: 6,
-      lineStyle: l.dashed ? { type: "dashed", width: 1.5, color: "#8a9bb8" } : { width: 2 },
-      itemStyle: l.dashed ? { color: "#8a9bb8" } : { color: CHART_COLORS[i % CHART_COLORS.length] },
+      lineStyle: l.dashed ? { type: "dashed", width: 1.5, color: "#8496AD" } : { width: 2 },
+      itemStyle: l.dashed ? { color: "#8496AD" } : { color: CHART_COLORS[i % CHART_COLORS.length] },
     })),
   };
 }

@@ -36,7 +36,7 @@ function Light({ color }: { color?: string | null }) {
       <span>{LIGHT_TEXT[color]}</span>
     </span>
   ) : (
-    <span className="text-[#8a97ad]">未取得</span>
+    <span className="text-ink-3">未取得</span>
   );
 }
 
@@ -100,7 +100,7 @@ function ViewTab({ id, current, onSelect, children }: { id: string; current: str
       aria-selected={on}
       data-testid={`intl-view-${id}`}
       onClick={onSelect}
-      className={`rounded px-2.5 py-1 text-sm ${on ? "bg-[#2F6FE4] text-white" : "text-[#2F6FE4] hover:bg-[#eef5fc]"}`}
+      className={`rounded px-2.5 py-1 text-sm ${on ? "bg-brand text-white" : "text-brand hover:bg-brand-50"}`}
     >
       {children}
     </button>
@@ -110,8 +110,8 @@ function ViewTab({ id, current, onSelect, children }: { id: string; current: str
 function Support({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className={className} data-slot="support">
-      <div className="text-[13px] leading-4 whitespace-nowrap text-[#5c6d88]">{label}</div>
-      <div className="num mt-1 text-[18px] leading-none font-semibold whitespace-nowrap text-[#102f5b]">{value}</div>
+      <div className="text-[13px] leading-4 whitespace-nowrap text-ink-2">{label}</div>
+      <div className="num mt-1 text-[18px] leading-none font-semibold whitespace-nowrap text-ink">{value}</div>
     </div>
   );
 }
@@ -145,27 +145,27 @@ function RateCard({
 }) {
   return (
     <section
-      className={`flex h-full min-w-0 flex-col px-3 py-3 ${divided ? "border-t border-[#e3eef8] min-[720px]:border-t-0 min-[720px]:border-l" : ""}`}
+      className={`flex h-full min-w-0 flex-col px-3 py-3 ${divided ? "border-t border-line min-[720px]:border-t-0 min-[720px]:border-l" : ""}`}
       data-testid={testId}
       data-rate={rate == null ? "" : String(rate)}
     >
-      <h2 className="text-[15px] leading-5 font-medium text-[#102f5b]">{title}</h2>
+      <h2 className="text-[15px] leading-5 font-medium text-ink">{title}</h2>
       <div className="num mt-[5px] inline-flex items-baseline whitespace-nowrap" data-slot="rate">
-        <span className="text-[36px] leading-none font-semibold text-[#102f5b]">{rate == null ? "—" : fmt(rate, 2)}</span>
-        {rate != null && <span className="ml-0.5 text-[16px] font-medium text-[#17325c]">%</span>}
+        <span className="text-[36px] leading-none font-semibold text-ink">{rate == null ? "—" : fmt(rate, 2)}</span>
+        {rate != null && <span className="ml-0.5 text-[16px] font-medium text-ink">%</span>}
       </div>
       <Support label={leftLabel} value={leftValue} className="mt-2" />
       <Support label={rightLabel} value={rightValue} className="mt-[11px]" />
       {extraLabel ? (
-        <p className="mt-2 whitespace-nowrap text-[13px] leading-5 text-[#6a7891]" data-slot="gap">
-          {extraLabel} <span className="num text-[#102f5b]">{extraValue}</span>
+        <p className="mt-2 whitespace-nowrap text-[13px] leading-5 text-ink-2" data-slot="gap">
+          {extraLabel} <span className="num text-ink">{extraValue}</span>
         </p>
       ) : null}
       <button
         type="button"
         data-testid={openTestId}
         onClick={onOpen}
-        className="mt-auto w-fit pt-2 text-[13px] leading-5 text-[#2457a7] hover:underline focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+        className="mt-auto w-fit pt-2 text-[13px] leading-5 text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
       >
         按所属单位查看
       </button>
@@ -196,33 +196,33 @@ function AwardBar({
     <button
       type="button"
       onClick={onOpen}
-      className="grid h-[28px] w-full items-center gap-x-[12px] rounded-md text-left hover:bg-[#f4f8fd] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+      className="grid h-[28px] w-full items-center gap-x-[12px] rounded-md text-left hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
       style={{ gridTemplateColumns: AWARD_COLS }}
       data-testid={`intl-award-bar-${slice.id}`}
       data-self={slice.selfOnly ? "1" : "0"}
       data-rate={rate == null ? "" : String(rate)}
       data-scale={scale}
     >
-      <span className="whitespace-nowrap text-[13px] leading-5 text-[#263952]">{slice.label}</span>
-      <span className="relative h-2 rounded-[2px] bg-[#e7eef6]">
+      <span className="whitespace-nowrap text-[13px] leading-5 text-ink">{slice.label}</span>
+      <span className="relative h-2 rounded-[2px] bg-track">
         {fill > 0 ? (
           <span
-            className="absolute inset-y-0 left-0 rounded-[2px] bg-[#2457a7]"
+            className="absolute inset-y-0 left-0 rounded-[2px] bg-brand"
             style={{ width: `${fill}%` }}
             data-testid={`intl-award-fill-${slice.id}`}
           />
         ) : null}
         <span
-          className="absolute top-[-4px] bottom-[-4px] z-[1] w-px bg-[#102f5b]"
+          className="absolute top-[-4px] bottom-[-4px] z-[1] w-px bg-ink"
           style={{ left: `${mark}%` }}
           data-testid={`intl-award-mark-${slice.id}`}
         />
       </span>
-      <span className={`num text-right text-[13px] font-medium whitespace-nowrap ${rate == null ? "text-[#8a97ad]" : "text-[#102f5b]"}`}>
+      <span className={`num text-right text-[13px] font-medium whitespace-nowrap ${rate == null ? "text-ink-3" : "text-ink"}`}>
         {rate == null ? "—" : fmtPct(rate)}
       </span>
-      <span className="num text-right text-[13px] whitespace-nowrap text-[#102f5b]">{known ? wan(actual) : "—"}</span>
-      <span className="num text-right text-[13px] whitespace-nowrap text-[#102f5b]">{target == null ? "—" : wan(target)}</span>
+      <span className="num text-right text-[13px] whitespace-nowrap text-ink">{known ? wan(actual) : "—"}</span>
+      <span className="num text-right text-[13px] whitespace-nowrap text-ink">{target == null ? "—" : wan(target)}</span>
     </button>
   );
 }
@@ -230,7 +230,7 @@ function AwardBar({
 function Clip({ text, title }: { text: string; title?: string }) {
   const muted = text === NA || text === "—" || text === "不计算";
   return (
-    <span className={`block max-w-full truncate ${muted ? "text-[#8a97ad]" : ""}`} title={title ?? text}>
+    <span className={`block max-w-full truncate ${muted ? "text-ink-3" : ""}`} title={title ?? text}>
       {text}
     </span>
   );
@@ -268,16 +268,16 @@ function KeyTable({
   const view = rows.slice(cur * pageSize, cur * pageSize + pageSize);
   return (
     <div data-testid={testId} className="min-w-0">
-      <table className="w-full table-fixed border-collapse text-[15px] text-[#263952]">
+      <table className="w-full table-fixed border-collapse text-[15px] text-ink">
         <colgroup>
           {columns.map((c) => (
             <col key={c.key} style={{ width: c.width }} />
           ))}
         </colgroup>
         <thead>
-          <tr className="bg-[#f8fafc] text-[13px] text-[#5c6d88]">
+          <tr className="bg-thead text-[13px] text-ink-2">
             {columns.map((c) => (
-              <th key={c.key} className="h-[44px] overflow-hidden border-b border-[#dfe6ef] px-0.5 text-center align-middle font-medium">
+              <th key={c.key} className="h-[44px] overflow-hidden border-b border-line px-0.5 text-center align-middle font-medium">
                 <span className={`block leading-4 ${c.wrap ? "" : "whitespace-nowrap"}`}>{c.label}</span>
               </th>
             ))}
@@ -286,20 +286,20 @@ function KeyTable({
         <tbody>
           {view.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="h-[38px] px-2 text-center text-[#6a7891]">
+              <td colSpan={columns.length} className="h-[38px] px-2 text-center text-ink-2">
                 当前筛选无项目
               </td>
             </tr>
           )}
           {view.map((r) => (
-            <tr key={r.id} data-testid={r.testId} className="border-b border-[#eef2f8]">
+            <tr key={r.id} data-testid={r.testId} className="border-b border-line-soft">
               {columns.map((c) => {
                 const v = r.cells[c.key];
                 const muted = v === NA || v === "—" || v === "不计算";
                 return (
                   <td
                     key={c.key}
-                    className={`h-[38px] max-h-[38px] overflow-hidden px-1 text-center align-middle whitespace-nowrap ${muted ? "text-[#8a97ad]" : ""}`}
+                    className={`h-[38px] max-h-[38px] overflow-hidden px-1 text-center align-middle whitespace-nowrap ${muted ? "text-ink-3" : ""}`}
                   >
                     {v}
                   </td>
@@ -310,13 +310,13 @@ function KeyTable({
         </tbody>
       </table>
       {rows.length > pageSize && (
-        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-[#4b5b78]" data-testid={pagerTestId}>
+        <div className="mt-2 flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid={pagerTestId}>
           <span>
             共 {rows.length} 条 · 第 {cur + 1}/{pages} 页
           </span>
           <button
             type="button"
-            className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+            className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
             disabled={cur === 0}
             onClick={() => setPage(cur - 1)}
           >
@@ -324,7 +324,7 @@ function KeyTable({
           </button>
           <button
             type="button"
-            className="rounded border border-[#dfe6ef] px-2 py-0.5 disabled:opacity-40"
+            className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
             disabled={cur >= pages - 1}
             onClick={() => setPage(cur + 1)}
           >
@@ -343,7 +343,7 @@ function Toggle({ testId, pressed, onClick, children }: { testId: string; presse
       data-testid={testId}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${pressed ? "bg-[#eef4fd] text-[#2457a7]" : "hover:bg-[#f4f7fb]"}`}
+      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${pressed ? "bg-brand-50 text-brand" : "hover:bg-panel"}`}
     >
       {children}
     </button>
@@ -364,12 +364,12 @@ function FilterSelect({
   options: [string, string][];
 }) {
   return (
-    <label className="flex items-center gap-1 text-sm text-[#3e4f6d]">
+    <label className="flex items-center gap-1 text-sm text-ink-mid">
       {label}
       <select
         data-testid={testId}
         aria-label={label === "所属单位" ? "项目所属单位" : label}
-        className="h-8 max-w-44 rounded-md border border-[#dfe6ef] bg-white px-2"
+        className="h-8 max-w-44 rounded-md border border-line bg-white px-2"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -482,7 +482,7 @@ export function InternationalPage() {
   return (
     <div className="min-w-0 space-y-2" data-testid="intl-page">
       <section
-        className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#d5e4f5] bg-white shadow-[0_8px_28px_rgba(31,78,140,0.06)] min-[1100px]:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]"
+        className="grid grid-cols-1 overflow-hidden rounded-xl border border-line bg-white shadow-card min-[1100px]:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]"
         data-testid="intl-summary"
       >
         <div className="grid h-full min-w-0 grid-cols-1 min-[720px]:grid-cols-2">
@@ -513,24 +513,24 @@ export function InternationalPage() {
           />
         </div>
         <section
-          className="flex min-w-0 flex-col border-t border-[#e3eef8] px-3 py-3 min-[1100px]:border-t-0 min-[1100px]:border-l"
+          className="flex min-w-0 flex-col border-t border-line px-3 py-3 min-[1100px]:border-t-0 min-[1100px]:border-l"
           data-testid="intl-award-panel"
         >
           <div className="flex h-7 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <h2 className="whitespace-nowrap text-[15px] leading-5 font-medium text-[#102f5b]">所属单位承揽完成情况</h2>
+              <h2 className="whitespace-nowrap text-[15px] leading-5 font-medium text-ink">所属单位承揽完成情况</h2>
               <span
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] leading-4 text-[#6a7891]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] leading-4 text-ink-2"
                 data-testid="intl-award-legend"
               >
-                <span className="inline-block h-3 w-px shrink-0 bg-[#102f5b]" aria-hidden />
+                <span className="inline-block h-3 w-px shrink-0 bg-ink" aria-hidden />
                 100%目标
               </span>
             </div>
             <select
               aria-label="所属单位"
               data-testid="intl-award-unit"
-              className={`h-7 max-w-[8.5rem] shrink-0 rounded-md border border-[#e1e7f0] bg-white px-2 text-[13px] [&>option]:text-[#263952] ${awardUnit ? "text-[#263952]" : "text-[#6a7891]"}`}
+              className={`h-7 max-w-[8.5rem] shrink-0 rounded-md border border-line bg-white px-2 text-[13px] [&>option]:text-ink ${awardUnit ? "text-ink" : "text-ink-2"}`}
               value={awardUnit}
               onChange={(e) => setAwardUnit(e.target.value)}
             >
@@ -551,7 +551,7 @@ export function InternationalPage() {
               data-units={shownSlices.map(sliceKey).join("|")}
             >
               <div
-                className="grid h-[18px] items-center gap-x-[12px] text-[12px] leading-4 whitespace-nowrap text-[#6a7891]"
+                className="grid h-[18px] items-center gap-x-[12px] text-[12px] leading-4 whitespace-nowrap text-ink-2"
                 style={{ gridTemplateColumns: AWARD_COLS }}
               >
                 <span>所属单位</span>
@@ -578,7 +578,7 @@ export function InternationalPage() {
               </div>
             </div>
           ) : (
-            <p className="mt-4 text-[15px] text-[#5c6d88]" data-testid="intl-award-empty">
+            <p className="mt-4 text-[15px] text-ink-2" data-testid="intl-award-empty">
               当前范围内暂无承接承揽指标的单位
             </p>
           )}
@@ -591,8 +591,8 @@ export function InternationalPage() {
         title="国际项目红黄绿灯跟踪"
         extra={
           <>
-            <span className="text-[12px] font-normal whitespace-nowrap text-[#6a7891]">{repMonth ? monthLabel(repMonth) : "未取得月报"}</span>
-            <div role="tablist" className="inline-flex rounded-md border border-[#dfe6ef] bg-white p-0.5">
+            <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">{repMonth ? monthLabel(repMonth) : "未取得月报"}</span>
+            <div role="tablist" className="inline-flex rounded-md border border-line bg-white p-0.5">
               <ViewTab id="progress" current={tab} onSelect={() => setItab(null)}>
                 进度与预警
               </ViewTab>
@@ -603,7 +603,7 @@ export function InternationalPage() {
           </>
         }
       >
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#3e4f6d]" data-testid="intl-warn">
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-mid" data-testid="intl-warn">
           <FilterSelect
             testId="intl-project-unit"
             label="所属单位"
@@ -615,24 +615,24 @@ export function InternationalPage() {
             options={[["", "全部单位"], ...units.map((u): [string, string] => [u, orgDisplayName(u)])]}
           />
           <Toggle testId="intl-key-total" pressed={light === ""} onClick={() => setLight("")}>
-            重点国际项目 <b className="num text-[#102f5b]">{counts.total}</b>
+            重点国际项目 <b className="num text-ink">{counts.total}</b>
           </Toggle>
           <span className="inline-flex items-center gap-1.5">
             进度预警
             <Toggle testId="intl-warn-pr" pressed={light === "progress-red"} onClick={() => toggleLight("progress-red")}>
-              红 <b className="num text-[#102f5b]">{counts.pr}</b>
+              红 <b className="num text-ink">{counts.pr}</b>
             </Toggle>
             <Toggle testId="intl-warn-py" pressed={light === "progress-yellow"} onClick={() => toggleLight("progress-yellow")}>
-              黄 <b className="num text-[#102f5b]">{counts.py}</b>
+              黄 <b className="num text-ink">{counts.py}</b>
             </Toggle>
           </span>
           <span className="inline-flex items-center gap-1.5">
             费用预警
             <Toggle testId="intl-warn-cr" pressed={light === "cost-red"} onClick={() => toggleLight("cost-red")}>
-              红 <b className="num text-[#102f5b]">{counts.cr}</b>
+              红 <b className="num text-ink">{counts.cr}</b>
             </Toggle>
             <Toggle testId="intl-warn-cy" pressed={light === "cost-yellow"} onClick={() => toggleLight("cost-yellow")}>
-              黄 <b className="num text-[#102f5b]">{counts.cy}</b>
+              黄 <b className="num text-ink">{counts.cy}</b>
             </Toggle>
           </span>
           {light && (

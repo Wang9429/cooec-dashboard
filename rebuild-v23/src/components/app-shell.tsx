@@ -84,11 +84,11 @@ function Header() {
   const [notes, setNotes] = useState(false);
   const href = (p: string) => hrefWithScope(p, sp.toString(), scope);
   return (
-    <header className="sticky top-0 z-40 border-b border-[#d7e6f5] bg-white text-[#17325c]">
+    <header className="sticky top-0 z-40 bg-nav text-white shadow-[0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(16,45,80,0.18)]">
       <div className="mx-auto flex max-w-[1880px] flex-wrap items-center gap-x-6 gap-y-1 px-4 lg:px-6">
         <Link href={href("/overview/")} className="flex items-center gap-2.5 py-3">
-          <span className="grid size-8 place-items-center rounded-md bg-[#2F6FE4] text-sm font-bold text-white">海</span>
-          <span className="text-[1.25rem] font-semibold tracking-wide whitespace-nowrap text-[#17325c]">
+          <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-brand to-teal text-sm font-bold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">海</span>
+          <span className="text-[1.25rem] font-semibold tracking-wide whitespace-nowrap text-white">
             海油工程穿透式监管大屏
           </span>
         </Link>
@@ -105,10 +105,10 @@ function Header() {
                 rebuilt={n.rebuilt}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-md px-3.5 py-2 text-[1rem] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#2F6FE4] focus-visible:ring-inset focus-visible:outline-none",
+                  "relative rounded-md px-3.5 py-2 text-[1rem] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset focus-visible:outline-none",
                   active
-                    ? "font-semibold text-[#2F6FE4] after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded after:bg-[#2F6FE4]"
-                    : "text-[#5c6f88] hover:bg-[#eef5fc] hover:text-[#17325c]",
+                    ? "bg-white/10 font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded after:bg-teal"
+                    : "text-white/75 hover:bg-white/8 hover:text-white",
                 )}
               >
                 {n.label}
@@ -119,14 +119,14 @@ function Header() {
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={() => setNotes(true)}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-[#3e4f6d] hover:bg-[#eef5fc]"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-white/80 hover:bg-white/10 hover:text-white"
           >
             <Info className="size-4" />
             数据说明
           </button>
           <button
             onClick={fs.toggle}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-[#3e4f6d] hover:bg-[#eef5fc]"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[0.95rem] text-white/80 hover:bg-white/10 hover:text-white"
             aria-label={fs.on ? "退出全屏" : "全屏"}
           >
             {fs.on ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -144,13 +144,13 @@ function Header() {
 function AsOfInput({ label }: { label: string }) {
   const { scope, setScope } = useScope();
   return (
-    <label className="ml-auto flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+    <label className="ml-auto flex items-center gap-2 text-[0.95rem] text-ink-mid">
       {label}
-      <span className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-[#d5e4f5] bg-white px-3 text-[#17325c] shadow-sm">
+      <span className="relative inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-white px-3 text-ink shadow-sm">
         <span className="num pointer-events-none text-[0.95rem]" data-testid="fund-asof-text">
           {scope.asOf}
         </span>
-        <Calendar className="pointer-events-none size-4 text-[#2F6FE4]" aria-hidden />
+        <Calendar className="pointer-events-none size-4 text-brand" aria-hidden />
         <input
           type="date"
           data-testid="fund-asof"
@@ -199,7 +199,7 @@ function PropertyFilterBar() {
   return (
     <div className="bg-transparent">
       <div className="mx-auto flex max-w-[1880px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 lg:px-6">
-        <label data-prop-org-root className="relative flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+        <label data-prop-org-root className="relative flex items-center gap-2 text-[0.95rem] text-ink-mid">
           企业名称
           <button
             type="button"
@@ -207,15 +207,15 @@ function PropertyFilterBar() {
             aria-expanded={open}
             data-testid="prop-org"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex h-9 min-w-56 items-center justify-between gap-3 rounded-lg border border-[#d5e4f5] bg-white px-3 text-left text-[0.95rem] text-[#17325c] shadow-sm"
+            className="inline-flex h-9 min-w-56 items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 text-left text-[0.95rem] text-ink shadow-sm"
           >
             <span className="truncate">{orgDisplayName(scope.orgId)}</span>
-            <ChevronDown className="size-4 shrink-0 text-[#2F6FE4]" />
+            <ChevronDown className="size-4 shrink-0 text-brand" />
           </button>
           {open && (
-            <div className="absolute left-0 top-11 z-40 w-80 rounded-lg border border-[#d5e4f5] bg-white p-2 shadow-lg">
-              <div className="mb-2 flex items-center gap-2 rounded-md border border-[#d5e4f5] px-2">
-                <Search className="size-4 text-[#7b8da8]" />
+            <div className="absolute left-0 top-11 z-40 w-80 rounded-lg border border-line bg-white p-2 shadow-lg">
+              <div className="mb-2 flex items-center gap-2 rounded-md border border-line px-2">
+                <Search className="size-4 text-ink-3" />
                 <input
                   autoFocus
                   aria-label="搜索企业"
@@ -228,7 +228,7 @@ function PropertyFilterBar() {
               </div>
               <div role="listbox" aria-label="企业名称" className="max-h-80 overflow-auto">
                 {list.length === 0 ? (
-                  <div className="px-2 py-3 text-sm text-[#5b6b85]">没有匹配的企业</div>
+                  <div className="px-2 py-3 text-sm text-ink-2">没有匹配的企业</div>
                 ) : (
                   list.map((o) => (
                     <button
@@ -242,7 +242,7 @@ function PropertyFilterBar() {
                         setOpen(false);
                         setQuery("");
                       }}
-                      className="block w-full truncate rounded px-2 py-1.5 text-left text-sm text-[#17325c] hover:bg-[#f3f7fd] aria-selected:bg-[#e8f1ff]"
+                      className="block w-full truncate rounded px-2 py-1.5 text-left text-sm text-ink hover:bg-brand-50 aria-selected:bg-brand-50"
                       style={{ paddingLeft: 8 + 16 * orgDepth(o.id) }}
                     >
                       {orgDisplayName(o.id)}
@@ -275,7 +275,7 @@ function FilterBar() {
   return (
     <div className="bg-transparent">
       <div className="mx-auto flex max-w-[1880px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 lg:px-6">
-        <label className="flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+        <label className="flex items-center gap-2 text-[0.95rem] text-ink-mid">
           管理组织
           <OrgSelect label="管理组织" value={scope.orgId} items={items} onChange={(v) => setScope({ orgId: v })} />
         </label>
@@ -291,14 +291,14 @@ function FilterBar() {
           />
         </div>
         {investment && (
-          <label className="flex items-center gap-2 text-[0.95rem] text-[#3e4f6d]">
+          <label className="flex items-center gap-2 text-[0.95rem] text-ink-mid">
             项目类型
             <select
               aria-label="项目类型"
               data-testid="inv-type-filter"
               value={itype}
               onChange={(e) => setItype(e.target.value)}
-              className="h-9 rounded-lg border border-[#d5e4f5] bg-white px-3 text-[0.95rem] text-[#17325c] shadow-sm"
+              className="h-9 rounded-lg border border-line bg-white px-3 text-[0.95rem] text-ink shadow-sm"
             >
               {types.map((t) => (
                 <option key={t} value={t}>
@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const synthetic = overview || isPath(path, "/funds");
   return (
     <DrillProvider>
-    <div className={`flex min-h-screen flex-col bg-[#e7f3fc] ${overview || property ? "h-dvh" : ""}`}>
+    <div className={`flex min-h-screen flex-col bg-page ${overview || property ? "h-dvh" : ""}`}>
       <Header />
       {!home && (property ? <PropertyFilterBar /> : <FilterBar />)}
       <main
@@ -331,8 +331,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       {!property && (
-        <footer className="border-t border-[#d6e0ee] bg-white/70">
-          <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-[#6a7891] lg:px-6">
+        <footer className="border-t border-line bg-white/70">
+          <div className="mx-auto flex max-w-[1880px] flex-wrap justify-between gap-2 px-4 py-2 text-xs text-ink-2 lg:px-6">
             {home && <span>合成示例 · V2.3.0 · 批次 {db.meta.batch} · 未接入真实业务系统</span>}
             <span>只读展示 · 金额单位：万元（另注明者除外）</span>
             {synthetic ? <span data-testid="footer-synthetic">合成数据</span> : null}

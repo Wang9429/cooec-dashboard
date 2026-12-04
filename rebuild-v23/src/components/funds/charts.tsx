@@ -4,28 +4,28 @@ import { Fragment, useState } from "react";
 import { fmt, fmtWan, toWan } from "@/lib/format";
 import type { Bucket, Dim } from "@/lib/funds";
 
-const PALETTE = ["#2F6FE4", "#3DDBD0", "#7EB6FF", "#1AA6B7", "#8FD3FF", "#5C7CFA"];
+const PALETTE = ["#2563EB", "#0EA5A0", "#7DA8F5", "#2BB5AE", "#A9C8FA", "#4F6FE0"];
 const FIXED: Record<string, string> = {
-  商业银行: "#2F6FE4",
-  财务公司: "#3DDBD0",
-  境内: "#2F6FE4",
-  境外: "#3DDBD0",
-  未提供: "#8FD3FF",
-  未分类: "#8FD3FF",
-  一般户: "#2F6FE4",
-  基本户: "#3DDBD0",
-  专户: "#7EB6FF",
-  中资行: "#2F6FE4",
-  外资行: "#3DDBD0",
-  新加坡: "#2F6FE4",
-  英国: "#3DDBD0",
-  "人民币 CNY": "#2F6FE4",
-  "美元 USD": "#3DDBD0",
-  "欧元 EUR": "#7EB6FF",
-  人民币: "#2F6FE4",
-  美元: "#3DDBD0",
-  加元: "#7EB6FF",
-  其他: "#8FD3FF",
+  商业银行: "#2563EB",
+  财务公司: "#0EA5A0",
+  境内: "#2563EB",
+  境外: "#0EA5A0",
+  未提供: "#A9C8FA",
+  未分类: "#A9C8FA",
+  一般户: "#2563EB",
+  基本户: "#0EA5A0",
+  专户: "#7DA8F5",
+  中资行: "#2563EB",
+  外资行: "#0EA5A0",
+  新加坡: "#2563EB",
+  英国: "#0EA5A0",
+  "人民币 CNY": "#2563EB",
+  "美元 USD": "#0EA5A0",
+  "欧元 EUR": "#7DA8F5",
+  人民币: "#2563EB",
+  美元: "#0EA5A0",
+  加元: "#7DA8F5",
+  其他: "#A9C8FA",
 };
 
 export function bucketColor(key: string): string {
@@ -89,7 +89,7 @@ export function BarDist({ items, dim, selected, onPick }: ChartProps) {
             <Fragment key={b.key}>
               <button
                 type="button"
-                className="text-left text-[12px] leading-4 font-normal whitespace-nowrap text-[#263952] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+                className="text-left text-[12px] leading-4 font-normal whitespace-nowrap text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
                 onClick={() => onPick(b.key)}
               >
                 {b.key}
@@ -97,7 +97,7 @@ export function BarDist({ items, dim, selected, onPick }: ChartProps) {
               <button
                 type="button"
                 aria-pressed={on}
-                className="relative h-3.5 overflow-visible focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none"
+                className="relative h-3.5 overflow-visible focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
                 style={{ marginRight: 116 }}
                 onClick={() => onPick(b.key)}
                 onMouseEnter={() => setHover(i)}
@@ -111,7 +111,7 @@ export function BarDist({ items, dim, selected, onPick }: ChartProps) {
                   }}
                 />
                 <span
-                  className="absolute top-1/2 -translate-y-1/2 pl-2 text-[12px] leading-none whitespace-nowrap text-[#263952]"
+                  className="absolute top-1/2 -translate-y-1/2 pl-2 text-[12px] leading-none whitespace-nowrap text-ink"
                   style={{ left: `${pct}%` }}
                 >
                   {label}
@@ -125,13 +125,13 @@ export function BarDist({ items, dim, selected, onPick }: ChartProps) {
           {marks.map((m, i) => (
             <span
               key={m}
-              className={`absolute top-0 text-[12px] leading-4 whitespace-nowrap text-[#263952] ${i === 0 ? "" : i === marks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`}
+              className={`absolute top-0 text-[12px] leading-4 whitespace-nowrap text-ink ${i === 0 ? "" : i === marks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`}
               style={{ left: `${top ? (m / top) * 100 : 0}%` }}
             >
               {fmt(m, 0)}
             </span>
           ))}
-          <span className="absolute top-0 left-full ml-2 text-[12px] leading-4 font-normal whitespace-nowrap text-[#5b6b85]">
+          <span className="absolute top-0 left-full ml-2 text-[12px] leading-4 font-normal whitespace-nowrap text-ink-2">
             万元
           </span>
         </div>
@@ -140,7 +140,7 @@ export function BarDist({ items, dim, selected, onPick }: ChartProps) {
         <Tip
           b={tip}
           dim={dim}
-          className="pointer-events-none absolute z-10 rounded-md bg-[#102f5b] px-2.5 py-1.5 text-[12px] leading-5 text-white shadow"
+          className="pointer-events-none absolute z-10 rounded-lg border border-line bg-white px-3 py-2 text-[12px] leading-5 text-ink shadow-[0_6px_20px_rgba(16,45,80,0.12)]"
           style={{ top: (hover ?? 0) * 24, left: 120 }}
         />
       )}
@@ -223,14 +223,14 @@ export function RingDist({ items, dim, selected, onPick }: ChartProps) {
           x="110"
           y={allZero ? 114 : 104}
           textAnchor="middle"
-          fill="#17325c"
+          fill="#162F4D"
           fontSize={dim !== "bankNature" || allZero ? 15 : 13}
           fontWeight="600"
         >
           {allZero ? "零余额" : dim === "bankNature" ? "银行账户余额" : "余额分布"}
         </text>
         {allZero ? null : (
-          <text x="110" y="124" textAnchor="middle" fill="#6a7891" fontSize="12">
+          <text x="110" y="124" textAnchor="middle" fill="#526983" fontSize="12">
             折人民币
           </text>
         )}
@@ -245,16 +245,16 @@ export function RingDist({ items, dim, selected, onPick }: ChartProps) {
                 aria-pressed={on}
                 onClick={() => onPick(b.key)}
                 onMouseEnter={() => setHover(i)}
-                className={`flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left text-[13px] text-[#17325c] focus-visible:ring-2 focus-visible:ring-[#4f86d9] focus-visible:outline-none ${on ? "bg-[#eef5ff]" : ""}`}
+                className={`flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left text-[13px] text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none ${on ? "bg-brand-50" : ""}`}
               >
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: bucketColor(b.key) }} />
                 <span className="min-w-0 flex-1 truncate" title={b.key}>
                   {b.key}
                 </span>
-                <span className="num shrink-0 text-[#3e4f6d]">
+                <span className="num shrink-0 text-ink-mid">
                   {b.share == null ? "—" : `${fmt(b.share, 1)}%`} · {countText(b, dim)}
                 </span>
-                <span className="num shrink-0 text-[#17325c]">{fmtWan(wanOf(b.balance))} 万元</span>
+                <span className="num shrink-0 text-ink">{fmtWan(wanOf(b.balance))} 万元</span>
               </button>
             </li>
           );
@@ -264,7 +264,7 @@ export function RingDist({ items, dim, selected, onPick }: ChartProps) {
         <Tip
           b={tip}
           dim={dim}
-          className="pointer-events-none absolute top-2 left-2 z-10 rounded-md bg-[#17325c] px-2.5 py-1.5 text-[12px] leading-5 text-white shadow"
+          className="pointer-events-none absolute top-2 left-2 z-10 rounded-lg border border-line bg-white px-3 py-2 text-[12px] leading-5 text-ink shadow-[0_6px_20px_rgba(16,45,80,0.12)]"
         />
       )}
     </div>
