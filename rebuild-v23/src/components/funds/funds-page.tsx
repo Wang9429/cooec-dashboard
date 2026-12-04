@@ -32,7 +32,7 @@ import {
   type ReportMetric,
   type ReportMetricKey,
 } from "@/lib/funds";
-import { orgDisplayName, reportScope, scopeOrgIds, subtree } from "@/lib/org";
+import { isHeadquarters, orgDisplayName, reportScope, scopeOrgIds, subtree } from "@/lib/org";
 import { usePatchParams, useParam, useScope } from "@/lib/scope";
 import { Sheet } from "../overlays";
 import { Chip, Empty, Segmented } from "../ui";
@@ -339,6 +339,7 @@ export function FundsPage() {
   const slice = <T,>(rows: T[]) => rows.slice(page * perPage, page * perPage + perPage);
 
   const bal = balanceSummary(scope);
+  const hq = isHeadquarters(scope.orgId);
   const conc = concentration(scope.asOf);
   const rs = reportScope(scope);
   const m = (k: ReportMetricKey, unit: string) => (rs ? reportMetric(k, rs) : noReport(unit));
@@ -383,6 +384,46 @@ export function FundsPage() {
     return { ...r, value: s.missing || s.empty ? null : s.balance };
   });
 
+  const summaryCard = (
+    <div className={CARD}>
+      <CardHead title="资金概况" />
+      <button
+        type="button"
+        data-testid="fund-m-bal"
+        onClick={() => patch({ fmetric: "balance", felim: null })}
+        className={`min-w-0 text-left ${FOCUS}`}
+      >
+        <span className="block text-[13px] leading-4 text-ink-2">资金余额</span>
+        <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+          <span style={NUM} className="text-[31px] leading-none text-brand">
+            {bal.empty || bal.missing ? "—" : wanText(bal.balance)}
+          </span>
+          {bal.empty || bal.missing ? null : (
+            <span data-unit="万元" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
+              万元
+            </span>
+          )}
+        </span>
+      </button>
+      <div data-testid="fund-balance-parts" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-4 text-ink-2">
+        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+          可用{" "}
+          <span style={NUM} className="text-[23px] leading-none text-ink">
+            {bal.missing || bal.empty ? "—" : wanText(bal.available)}
+          </span>{" "}
+          万元
+        </span>
+        <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+          受限{" "}
+          <span style={NUM} className="text-[23px] leading-none text-ink">
+            {bal.missing || bal.empty ? "—" : wanText(bal.restricted)}
+          </span>{" "}
+          万元
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-3 overflow-x-hidden" data-testid="fund-page">
       <section
@@ -403,73 +444,44 @@ export function FundsPage() {
         </div>
       </section>
 
-      <section className="grid gap-2 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.95fr)]">
-        <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(7.5rem,0.8fr)] gap-2">
-          <div className={CARD}>
-            <CardHead title="资金概况" />
-            <button
-              type="button"
-              data-testid="fund-m-bal"
-              onClick={() => patch({ fmetric: "balance", felim: null })}
-              className={`min-w-0 text-left ${FOCUS}`}
-            >
-              <span className="block text-[13px] leading-4 text-ink-2">资金余额</span>
+      <section
+        data-testid="fund-row2"
+        className={`grid gap-2 ${hq ? "min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.95fr)]" : "min-[1100px]:grid-cols-4"}`}
+      >
+        {hq ? (
+          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(7.5rem,0.8fr)] gap-2">
+            {summaryCard}
+            <div data-testid="fund-m-conc" className={`${CARD} flex flex-col`}>
+              <CardHead title="资金集中度" />
               <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-                <span style={NUM} className="text-[31px] leading-none text-brand">
-                  {bal.empty || bal.missing ? "—" : wanText(bal.balance)}
+                <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
+                  {conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
                 </span>
-                {bal.empty || bal.missing ? null : (
-                  <span data-unit="万元" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-                    万元
+                {conc.rate == null ? null : (
+                  <span data-unit="%" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
+                    %
                   </span>
                 )}
               </span>
-            </button>
-            <div data-testid="fund-balance-parts" className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] leading-4 text-ink-2">
-              <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                可用{" "}
-                <span style={NUM} className="text-[23px] leading-none text-ink">
-                  {bal.missing || bal.empty ? "—" : wanText(bal.available)}
-                </span>{" "}
-                万元
+              <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                <span
+                  className="block h-1 rounded-full bg-[#0E8A84]"
+                  style={{ width: `${conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
+                />
               </span>
-              <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                受限{" "}
-                <span style={NUM} className="text-[23px] leading-none text-ink">
-                  {bal.missing || bal.empty ? "—" : wanText(bal.restricted)}
-                </span>{" "}
-                万元
+              <span className="mt-auto block space-y-0.5 pt-2 text-[12px] leading-4 text-ink-2" data-testid="fund-conc-parts">
+                <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+                  财务公司存款 <span className="num text-ink">{wanText(conc.balance)}{conc.balance == null ? "" : " 万元"}</span>
+                </span>
+                <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+                  存款限额 <span className="num text-ink">{quotaWan}{conc.quota ? " 万元" : ""}</span>
+                </span>
               </span>
             </div>
           </div>
-          <div data-testid="fund-m-conc" className={`${CARD} flex flex-col`}>
-            <CardHead title="资金集中度" />
-            <span className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-              <span style={NUM} className="text-[31px] leading-none text-[#0E8A84]" data-testid="fund-conc-rate">
-                {conc.rate == null ? "—" : fmt(100 * conc.rate, 2)}
-              </span>
-              {conc.rate == null ? null : (
-                <span data-unit="%" className="shrink-0 text-[12px] leading-none font-medium whitespace-nowrap text-ink-2">
-                  %
-                </span>
-              )}
-            </span>
-            <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
-              <span
-                className="block h-1 rounded-full bg-[#0E8A84]"
-                style={{ width: `${conc.rate == null ? 0 : Math.max(0, Math.min(100, 100 * conc.rate))}%` }}
-              />
-            </span>
-            <span className="mt-auto block space-y-0.5 pt-2 text-[12px] leading-4 text-ink-2" data-testid="fund-conc-parts">
-              <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                财务公司存款 <span className="num text-ink">{wanText(conc.balance)}{conc.balance == null ? "" : " 万元"}</span>
-              </span>
-              <span className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                存款限额 <span className="num text-ink">{quotaWan}{conc.quota ? " 万元" : ""}</span>
-              </span>
-            </span>
-          </div>
-        </div>
+        ) : (
+          summaryCard
+        )}
         <div className={CARD}>
           <CardHead title="经营情况" />
           <div className="mt-1 flex flex-col gap-2">

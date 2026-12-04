@@ -27,6 +27,9 @@ export const getOrg = (id: string) => orgMap.get(id);
 export const orgName = (id: string) => orgMap.get(id)?.name ?? id;
 export const childrenOf = (id: string) => db.orgs.filter((o) => o.parentId === id);
 
+/** 按组织主数据判断是否为总部；资金集中度只在总部展示。 */
+export const isHeadquarters = (id: string) => orgMap.get(id)?.type === "总部";
+
 /** 页面显示名：“下属单位X”显示为“所属单位X”，三级单位保持原名。 */
 export function displayLabel(name: string): string {
   if (name.startsWith("下属三级单位")) return name;
