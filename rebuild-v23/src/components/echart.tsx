@@ -9,7 +9,7 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import * as echarts from "echarts/core";
-import { LabelLayout } from "echarts/features";
+import { LabelLayout, LegacyGridContainLabel } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import { fmt } from "@/lib/format";
@@ -24,6 +24,7 @@ echarts.use([
   MarkLineComponent,
   MarkAreaComponent,
   LabelLayout,
+  LegacyGridContainLabel,
   CanvasRenderer,
 ]);
 
