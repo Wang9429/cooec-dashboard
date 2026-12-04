@@ -7,12 +7,12 @@ import { classBoard, filingRows, investorMix, paginate, type ClassBoard, type Fi
 import { useScope } from "@/lib/scope";
 
 /** 出资人扇区配色：按出资比例从高到低依次取色，以页面主色蓝为首。 */
-const INVESTOR_COLORS = ["#2563EB", "#7DA8F5", "#0EA5A0", "#C2D6FB", "#E6B325", "#7A4EA3", "#5e6d82"];
-const UNCOVERED = "#E2EAF3";
+const INVESTOR_COLORS = ["#2F6FE4", "#74AEF5", "#14A398", "#BDD3F3", "#E6B325", "#7A4EA3", "#5e6d82"];
+const UNCOVERED = "#dfe6ef";
 
 const STATUS_STYLE: Record<string, string> = {
   完成: "bg-[#e5f6ec] text-[#1c8a4a]",
-  办理中: "bg-brand-50 text-brand",
+  办理中: "bg-[#e7f0ff] text-[#2F6FE4]",
   终止: "bg-[#eef1f4] text-[#6b778c]",
 };
 
@@ -47,7 +47,7 @@ const luminance = (hex: string) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-const DARK_TEXT = "#162F4D";
+const DARK_TEXT = "#14305a";
 /** 扇区内文字取白色与深蓝中对比度较高者。 */
 const labelColor = (fill: string) => {
   const l = luminance(fill);

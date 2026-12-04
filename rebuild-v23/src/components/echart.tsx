@@ -36,6 +36,8 @@ const AXIS = {
   splitLine: { lineStyle: { color: "#EDF2F8" } },
 };
 
+const FONT = '"PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif';
+
 const TOOLTIP = {
   backgroundColor: "#fff",
   borderColor: "#E2EAF3",
@@ -86,7 +88,7 @@ export function EChart({
   useEffect(() => {
     const tooltip = option.tooltip ? { ...TOOLTIP, ...option.tooltip } : undefined;
     chart.current?.setOption(
-      { color: CHART_COLORS, textStyle: { fontFamily: "inherit" }, animationDuration: 300, ...option, ...(tooltip ? { tooltip } : {}) },
+      { color: CHART_COLORS, textStyle: { fontFamily: FONT }, animationDuration: 300, ...option, ...(tooltip ? { tooltip } : {}) },
       true,
     );
   }, [option]);
@@ -170,9 +172,9 @@ export function hbarOption(
       ...AXIS,
       axisLabel: {
         ...AXIS.axisLabel,
-        fontSize: 15,
+        fontSize: o?.labelWidth ? 13 : 15,
         color: "#162F4D",
-        ...(o?.labelWidth ? { width: o.labelWidth, overflow: o.labelOverflow ?? "break", lineHeight: 15 } : {}),
+        ...(o?.labelWidth ? { width: o.labelWidth, overflow: o.labelOverflow ?? "break", lineHeight: 14, interval: 0 } : {}),
       },
       splitLine: { show: false },
     },

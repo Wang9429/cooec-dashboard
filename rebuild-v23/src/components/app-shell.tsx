@@ -84,7 +84,7 @@ function Header() {
   const [notes, setNotes] = useState(false);
   const href = (p: string) => hrefWithScope(p, sp.toString(), scope);
   return (
-    <header className="sticky top-0 z-40 bg-nav text-white shadow-[0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(16,45,80,0.18)]">
+    <header className="sticky top-0 z-40 border-b border-nav bg-nav text-white shadow-[0_2px_8px_rgba(16,45,80,0.18)]">
       <div className="mx-auto flex max-w-[1880px] flex-wrap items-center gap-x-6 gap-y-1 px-4 lg:px-6">
         <Link href={href("/overview/")} className="flex items-center gap-2.5 py-3">
           <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-brand to-teal text-sm font-bold text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">海</span>
