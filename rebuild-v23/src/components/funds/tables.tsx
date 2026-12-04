@@ -1,0 +1,302 @@
+"use client";
+
+import type { Transaction } from "@/data/types";
+import { fmt, fmtPct, fmtWan, toWan } from "@/lib/format";
+import { ccyLabel, txCny, type ElimRow, type FlowUnitRow, type ReportMetric } from "@/lib/funds";
+import { displayLabel, orgDisplayName } from "@/lib/org";
+import { Empty } from "../ui";
+
+export const wanText = (v: number | null | undefined) => (v == null ? "—" : fmtWan(toWan(v)));
+export const signedWan = (v: number | null) => {
+  if (v == null) return "—";
+  const w = toWan(v);
+  return `${w > 0 ? "+" : w < 0 ? "−" : ""}${fmt(Math.abs(w), 2)}`;
+};
+
+export function metricText(m: ReportMetric) {
+  if (m.value == null) return "—";
+  return m.unit === "%" ? fmt(m.value, 2) : m.unit === "万元" ? fmtWan(m.value) : fmt(m.value, 2);
+}
+
+export function Pager({
+  testId,
+  page,
+  pages,
+  total,
+  onPage,
+}: {
+  testId: string;
+  page: number;
+  pages: number;
+  total: number;
+  onPage: (p: number) => void;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <div className="mt-1 flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid={testId} data-fit-pager="">
+      <span>
+        共 {total} 条 · 第 {page + 1}/{pages} 页
+      </span>
+      <button
+        type="button"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
+        disabled={page === 0}
+        onClick={() => onPage(page - 1)}
+      >
+        上一页
+      </button>
+      <button
+        type="button"
+        className="rounded border border-line px-2 py-0.5 disabled:opacity-40"
+        disabled={page >= pages - 1}
+        onClick={() => onPage(page + 1)}
+      >
+        下一页
+      </button>
+    </div>
+  );
+}
+
+export function BalanceUnits({
+  rows,
+  onOpen,
+}: {
+  rows: { id: string; label: string; sub: boolean; value: number | null }[];
+  onOpen: (id: string, sub: boolean) => void;
+}) {
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-xs text-ink-2">
+        <tr>
+          <th className="py-1 text-left">所属单位</th>
+          <th className="text-right">资金余额（万元）</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} className="border-t border-line">
+            <td className="py-1">{r.label}</td>
+            <td className="num text-right">{wanText(r.value)}</td>
+            <td className="text-right">
+              {r.value == null ? null : (
+                <button type="button" className="text-brand" onClick={() => onOpen(r.id, r.sub)}>
+                  查看账户
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function MetricRows({
+  metric,
+  rows,
+}: {
+  metric: ReportMetric;
+  rows: { id: string; label: string; metric: ReportMetric }[];
+}) {
+  const state =
+    metric.value != null ? "" : metric.note === "分支机构不对应独立报告主体" ? "不适用" : metric.period === "累计月份不完整" ? "数据不完整" : "暂无数据";
+  return (
+    <div data-testid="fund-metric-sheet">
+      {state ? <p className="my-2 text-xs text-ink-2">{state}</p> : <div className="h-2" />}
+      <table className="w-full text-sm">
+        <thead className="text-xs text-ink-2">
+          <tr>
+            <th className="py-1 text-left">所属单位</th>
+            <th className="text-right">数值</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t border-line">
+              <td className="py-1">{displayLabel(r.label)}</td>
+              <td className="num text-right">
+                {r.metric.value == null
+                  ? "—"
+                  : r.metric.unit === "%"
+                    ? fmtPct(r.metric.value)
+                    : r.metric.unit === "万元"
+                      ? fmtWan(r.metric.value)
+                      : fmt(r.metric.value, 2)}
+                {r.metric.value != null && r.metric.unit !== "%" ? ` ${r.metric.unit}` : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ElimTable({
+  rows,
+  head,
+  note,
+  empty,
+  onOpen,
+}: {
+  rows: ElimRow[];
+  head: string;
+  note?: string;
+  empty?: string;
+  onOpen: (orgId: string) => void;
+}) {
+  return (
+    <div data-testid="fund-elim" className="mt-3">
+      <p className="text-xs text-ink-2">{head}</p>
+      {note ? <p className="mt-1 text-xs text-ink-2">{note}</p> : null}
+      {rows.length === 0 ? (
+        <Empty text={empty ?? "未取得该范围的抵消明细"} />
+      ) : (
+        <table className="mt-2 w-full text-sm">
+          <thead className="text-xs text-ink-2">
+            <tr>
+              <th className="py-1 text-left">所属单位</th>
+              <th className="text-right">合并抵消前</th>
+              <th className="text-right">合并抵消调整合计</th>
+              <th className="text-right">合并抵消后</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.key}
+                className={`border-t border-line ${r.total ? "font-medium" : ""}`}
+                data-testid={r.layer ? "fund-elim-layer" : r.total ? "fund-elim-total" : undefined}
+                data-org={r.orgId ?? undefined}
+              >
+                <td className="py-1">{r.label}</td>
+                <td className="num text-right">{signedWan(r.before)}</td>
+                <td className="num text-right">{signedWan(r.adjust)}</td>
+                <td className="num text-right">{signedWan(r.after)}</td>
+                <td className="text-right">
+                  {r.expandable && r.orgId ? (
+                    <button
+                      type="button"
+                      className="text-brand focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+                      onClick={() => onOpen(r.orgId!)}
+                    >
+                      查看下级
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+export function FlowUnits({ rows, onOpen }: { rows: FlowUnitRow[]; onOpen: (id: string, selfOnly: boolean) => void }) {
+  return (
+    <table className="w-full text-sm" data-testid="fund-flow-units">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
+          <th className="py-1 text-left font-medium">所属单位</th>
+          <th className="text-right font-medium">收款（万元）</th>
+          <th className="text-right font-medium">付款（万元）</th>
+          <th className="text-right font-medium">笔数</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={`${r.id}-${r.selfOnly}`} className="h-10 border-b border-line-soft">
+            <td>
+              <button type="button" className="text-brand" onClick={() => onOpen(r.id, r.selfOnly)}>
+                {displayLabel(r.label)}
+              </button>
+            </td>
+            <td className="num text-right">{wanText(r.recv)}</td>
+            <td className="num text-right">{wanText(r.pay)}</td>
+            <td className="num text-right">{r.count}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function FlowAccounts({
+  rows,
+  onOpen,
+}: {
+  rows: { id: string; recv: number; pay: number; acc?: { orgId: string; name: string } }[];
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <table className="w-full table-fixed text-sm">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
+          <th className="py-1 text-left font-medium">所属单位</th>
+          <th className="text-left font-medium">账户</th>
+          <th className="text-right font-medium">收款（万元）</th>
+          <th className="text-right font-medium">付款（万元）</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} className="h-10 border-b border-line-soft">
+            <td className="truncate pr-2" title={r.acc ? orgDisplayName(r.acc.orgId) : undefined}>
+              {r.acc ? orgDisplayName(r.acc.orgId) : "—"}
+            </td>
+            <td className="truncate pr-2">
+              <button
+                type="button"
+                className="max-w-full truncate text-left text-brand"
+                title={r.acc?.name ?? r.id}
+                onClick={() => onOpen(r.id)}
+              >
+                {r.acc?.name ?? r.id}
+              </button>
+            </td>
+            <td className="num text-right">{wanText(r.recv)}</td>
+            <td className="num text-right">{wanText(r.pay)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function TxTable({ rows }: { rows: Transaction[] }) {
+  return (
+    <table className="w-full table-fixed text-sm" data-testid="fund-flow-tx">
+      <thead className="text-xs text-ink-2">
+        <tr className="border-b border-line">
+          <th className="w-[18%] py-1 text-left font-medium">日期</th>
+          <th className="text-left font-medium">收付</th>
+          <th className="text-left font-medium">对方</th>
+          <th className="text-right font-medium">原币</th>
+          <th className="text-right font-medium">折人民币（万元）</th>
+          <th className="pl-4 text-left font-medium">摘要</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((t) => (
+          <tr key={t.id} className="h-10 border-b border-line-soft" data-tx={t.id}>
+            <td className="num">{t.date}</td>
+            <td>{t.internal ? "内部划转" : t.direction === "in" ? "收款" : "付款"}</td>
+            <td className="truncate pr-2" title={t.counterparty}>
+              {t.counterparty}
+            </td>
+            <td className="num text-right">
+              {ccyLabel(t.ccy)} {fmt(t.amount, 2)}
+            </td>
+            <td className="num text-right">{wanText(txCny(t))}</td>
+            <td className="truncate pl-4" title={t.memo || undefined}>
+              {t.memo || "—"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
