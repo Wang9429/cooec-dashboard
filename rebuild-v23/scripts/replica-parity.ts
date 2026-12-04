@@ -17,7 +17,7 @@ const out = arg("out");
 const diffDir = arg("diff");
 const sizesArg = arg("sizes");
 
-/** 操作：CSS 选择器，或 "text=文字"（点击文字完全相同的最内层可点击元素），或 "wait=毫秒" */
+/** 操作：CSS 选择器，或 "text=文字"（点击文字完全相同的可点击元素），"select=选择器|选项序号"，或 "wait=毫秒" */
 interface Scenario {
   page: string;
   q: string;
@@ -27,11 +27,17 @@ interface Scenario {
 const BASE_Q = ["org=HQ&sub=1&asof=2026-11-13", "org=ORG-A&sub=1&asof=2026-11-13", "org=HQ&sub=0&asof=2026-06-30", "org=ORG-B1&sub=0&asof=2026-10-15"];
 const SIZES = (sizesArg ?? "1280x800,1440x900,1920x1080").split(",").map((s) => s.split("x").map(Number) as [number, number]);
 
+const merge = (base: string, extra: string) => {
+  const p = new URLSearchParams(base);
+  for (const [k, v] of new URLSearchParams(extra)) p.set(k, v);
+  return decodeURIComponent(p.toString());
+};
+
 const INV: Scenario[] = [
   ...BASE_Q.map((q) => ({ page: "investment", q })),
   ...["phase=pre", "phase=post", "ctab=progress", "midclass=2", "phase=pre&preclass=2", "phase=post&postclass=2", "stage=reserve", "itype=新建"].map((s) => ({
     page: "investment",
-    q: `${BASE_Q[0]}&${s}`,
+    q: merge(BASE_Q[0], s),
   })),
   { page: "investment", q: BASE_Q[0], steps: ['[data-testid="inv-kpis"] button:nth-child(1)'] },
   { page: "investment", q: BASE_Q[0], steps: ['[data-testid="inv-kpis"] button:nth-child(2)'] },
@@ -48,7 +54,23 @@ const INV: Scenario[] = [
   { page: "investment", q: BASE_Q[0], steps: ['[data-testid="inv-mid-exec"] th:nth-child(4) button'] },
 ];
 
-const ALL: Scenario[] = [...INV];
+const INTL: Scenario[] = [
+  ...BASE_Q.map((q) => ({ page: "international-business", q })),
+  ...["itab=cost", "org=ORG-A&sub=0", "asof=2026-03-31", "asof=2026-01-15"].map((s) => ({ page: "international-business", q: merge(BASE_Q[0], s) })),
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-rev-open"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-award-open"]'] },
+  { page: "international-business", q: BASE_Q[1], steps: ['[data-testid="intl-rev-open"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid^="intl-award-bar-"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-rev-open"]', '[data-testid="intl-drawer-table"] th:nth-child(2) button'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-warn-pr"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-warn-cy"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-view-cost"]'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['[data-testid="intl-list-pager"] button:last-child'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['select=[data-testid="intl-project-unit"]|1'] },
+  { page: "international-business", q: BASE_Q[0], steps: ['select=[data-testid="intl-award-unit"]|2'] },
+];
+
+const ALL: Scenario[] = [...INV, ...INTL];
 
 async function act(page: Page, step: string) {
   if (step.startsWith("wait=")) return new Promise((r) => setTimeout(r, Number(step.slice(5))));
@@ -62,6 +84,10 @@ async function act(page: Page, step: string) {
       return true;
     }, t);
     if (!ok) throw new Error(`找不到：${step}`);
+  } else if (step.startsWith("select=")) {
+    const [sel, idx] = step.slice(7).split("|");
+    const val = await page.$eval(sel, (el, i) => (el as HTMLSelectElement).options[Number(i)]?.value ?? "", idx);
+    await page.select(sel, val);
   } else {
     const el = await page.$(step);
     if (!el) throw new Error(`找不到：${step}`);
