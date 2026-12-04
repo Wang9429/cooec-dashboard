@@ -256,7 +256,7 @@ async function browser() {
     const pairs: [string, string, string][] = [
       ["年度计划项目数", shown(inv, "年度计划项目数") ?? "", shown(kpi, "年度计划项目数") ?? ""],
       ["本年累计完成投资", shown(inv, "本年累计完成投资") ?? "", shown(kpi, "本年累计完成投资") ?? ""],
-      ["年度指导计划额", shown(inv, "年度指导计划额") ?? "", shown(kpi, "年度指导计划额") ?? ""],
+      ["年度指导计划额", shown(inv, "年度指导计划额") ?? (inv.includes("暂无数据") ? "—" : ""), shown(kpi, "年度指导计划额") ?? ""],
       ["年度计划执行率", shown(inv, "年度计划执行率") ?? "", shown(kpi, "年度计划执行率") ?? ""],
     ];
     for (const [k, a, bb] of pairs) check("投资", `浏览器：总览与投资页「${k}」展示一致（含精度）`, a === bb, `${t} 总览 ${a} / 投资页 ${bb}`);

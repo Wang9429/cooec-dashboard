@@ -72,6 +72,7 @@ BASELINE_URL=… npm run frozen:parity                     # 资金管理、综�
 ```bash
 BASELINE_URL=http://127.0.0.1:4183 npx tsx scripts/data-consistency.ts   # 与精简前版本逐状态比较表格行与指标数字
 npx tsx scripts/reconcile.ts [--no-browser]                              # 五页业务数据对账（全部组织 × 含下级／仅本级 × 5 个查询日，及总览与专题页展示值）
+npm run test:intl-edge                                                     # 国际化边界情况测试样例（计划>0实际0、计划缺失、计划为0、无记录），不依赖浏览器
 npx tsx scripts/text-dump.ts --out=文件                                   # 导出各页面状态（含下钻、弹窗）的全部可见文字
 ```
 
