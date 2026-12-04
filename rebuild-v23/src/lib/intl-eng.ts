@@ -34,6 +34,20 @@ export function intlRevenue(orgIds: string[], upto: string) {
   return { actual, plan, records: rows.length, rate: plan == null || plan === 0 ? null : (actual / plan) * 100 };
 }
 
+/**
+ * 综合总览国际化柱图取值（万元）：无统计月份或计划、实际均无记录时为空状态；
+ * 计划缺失为空值（不当成 0），有计划而无实际记录时实际为 0；完成率沿用计算结果。
+ */
+export function intlFigure(r: { actual: number; plan: number | null; records: number; rate: number | null }, month: string | null) {
+  if (!month) return { rate: null, plan: null, actual: null, empty: true };
+  return {
+    rate: r.rate,
+    plan: r.plan == null ? null : r.plan / 1e4,
+    actual: r.actual / 1e4,
+    empty: r.plan == null && r.records === 0,
+  };
+}
+
 export function intlAward(orgIds: string[], upto: string) {
   const set = new Set(orgIds);
   const year = Number(upto.slice(0, 4));

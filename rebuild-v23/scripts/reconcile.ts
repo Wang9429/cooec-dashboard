@@ -263,7 +263,7 @@ async function browser() {
     await page.goto(`${BASE}/international-business/?${q}`, { waitUntil: "networkidle0" });
     const sum = await txt('[data-testid="intl-summary"]');
     const ovRev = pick(intl, "收入计划完成率");
-    const ovAw = pick(intl, "承揽计划完成率");
+    const ovAw = pick(intl, "承揽额计划完成率");
     check("国际化", "浏览器：总览与国际化页收入计划完成率一致", ovRev === pick(sum, "收入计划完成率"), `${t} ${ovRev} / ${pick(sum, "收入计划完成率")}`);
     check("国际化", "浏览器：总览与国际化页承揽完成率一致", ovAw === pick(sum, "承揽额计划完成率"), `${t} ${ovAw} / ${pick(sum, "承揽额计划完成率")}`);
     const revNone = pick(sum, "累计收入") === null && pick(sum, "同期累计收入计划") === null;

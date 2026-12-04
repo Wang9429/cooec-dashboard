@@ -11,6 +11,7 @@ import {
   matchLight,
   orgSlice,
   projectOrg,
+  rateCardValues,
   reportMonth,
   reportsOf,
   revenueOf,
@@ -472,7 +473,8 @@ export function InternationalPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const pageSize = useListPageSize(listRef, shown.length, `${scopeKey}|${unit}|${light}|${tab}|${shown.length}`);
   const revKnown = rev.sources.length > 0;
-  const awardKnown = award.sources.length > 0;
+  const revCard = rateCardValues(rev, rMonth);
+  const awardCard = rateCardValues({ ...award, plan: award.target }, aMonth);
   const ev = (r: IntlReport | undefined, k: "spi" | "cpi") => {
     if (!r) return NA;
     const v = earnedValue(r)[k];
@@ -489,11 +491,11 @@ export function InternationalPage() {
           <RateCard
             testId="intl-rev"
             title="收入计划完成率"
-            rate={rMonth && revKnown ? rev.rate : null}
+            rate={revCard.rate}
             leftLabel="累计收入"
-            leftValue={wanUnit(rev.actual, !!rMonth && revKnown)}
+            leftValue={wanUnit(revCard.actual, revCard.actual != null)}
             rightLabel="同期累计收入计划"
-            rightValue={wanUnit(rev.plan, rev.plan != null)}
+            rightValue={wanUnit(revCard.plan, revCard.plan != null)}
             extraLabel="收入差额"
             extraValue={rev.gap != null && revKnown ? `${fmtSigned(toWan(rev.gap))} 万元` : "—"}
             onOpen={() => open("rev")}
@@ -502,11 +504,11 @@ export function InternationalPage() {
           <RateCard
             testId="intl-award-sum"
             title="承揽额计划完成率"
-            rate={aMonth && awardKnown ? award.rate : null}
+            rate={awardCard.rate}
             leftLabel="累计承揽额"
-            leftValue={wanUnit(award.actual, !!aMonth && awardKnown)}
+            leftValue={wanUnit(awardCard.actual, awardCard.actual != null)}
             rightLabel="年度承揽目标"
-            rightValue={wanUnit(award.target, award.target != null)}
+            rightValue={wanUnit(awardCard.plan, awardCard.plan != null)}
             onOpen={() => open("award")}
             openTestId="intl-award-open"
             divided

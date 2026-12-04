@@ -362,7 +362,7 @@ function PhaseBoard({ rows, scope }: { rows: InvRow[]; scope: Scope }) {
     [trend],
   );
   const reset = `${scope.orgId}|${scope.sub}|${scope.asOf}|${phase}|${cls}|${list.map((r) => r.project.id).join(",")}`;
-  const emptyText = counts[cls] === 0 ? `当前范围内没有${cls === "1" ? "一类" : "二类"}项目` : "当前范围内没有该类项目";
+  const emptyText = "暂无数据";
   const stageDate = latestStageDate(scope.asOf);
   const stageNote = stageDate ? (stageDate === scope.asOf ? "" : `阶段数据截至 ${stageDate}`) : "未取得该日阶段数据";
 
@@ -686,11 +686,15 @@ function KpiCard({ label, m, tone, onClick }: { label: string; m: Metric; tone: 
     >
       <span className="text-[14px] leading-[18px] text-ink">{label}</span>
       <span className="num mt-1 flex items-baseline gap-1 whitespace-nowrap">
-        <span className="text-[28px] leading-none font-medium min-[1440px]:text-[30px] min-[1800px]:text-[32px]" style={{ color: tone }}>
-          {m.value == null ? (m.statusText ?? "—") : fmtUnit(m.value, m.unit, false)}
+        <span
+          className="text-[28px] leading-none font-medium min-[1440px]:text-[30px] min-[1800px]:text-[32px]"
+          style={{ color: m.value == null ? "#A3B3C6" : tone }}
+        >
+          {m.value == null ? "—" : fmtUnit(m.value, m.unit, false)}
         </span>
         {m.value != null && <span className="shrink-0 text-[14px] leading-none font-medium text-ink-2">{m.unit}</span>}
       </span>
+      {m.value == null && m.status === "incomplete" ? <span className="mt-1 text-[12px] leading-4 text-ink-2">数据不完整</span> : null}
     </button>
   );
 }
@@ -809,7 +813,7 @@ export function InvestmentPage() {
                 }}
               />
             ) : (
-              <Empty text="当前范围内没有纳入本年度台账的项目" />
+              <Empty text="暂无数据" />
             )}
             {pages > 1 && (
               <div className="flex items-center justify-end gap-2 text-sm text-ink-mid" data-testid="inv-chart-pager">

@@ -64,6 +64,12 @@ export function revenueOf(orgIds: string[], upto: string) {
   };
 }
 
+/** 国际化专题页完成率卡片取值：有统计月份且取得实际或计划记录时展示完成率与实际（无实际记录为 0）；计划缺失为空值。 */
+export function rateCardValues(r: { actual: number; plan: number | null; rate: number | null; sources: string[] }, month: string | null) {
+  const known = !!month && r.sources.length > 0;
+  return { rate: known ? r.rate : null, actual: known ? r.actual : null, plan: r.plan };
+}
+
 export function awardOf(orgIds: string[], upto: string) {
   const set = new Set(orgIds);
   const year = Number(upto.slice(0, 4));

@@ -15,7 +15,7 @@ import {
   reportMetric,
   type ReportMetric,
 } from "@/lib/funds";
-import { intlAward, intlAwardMonth, intlOrgSet, intlRevenue, intlRevenueMonth } from "@/lib/intl-eng";
+import { intlAward, intlAwardMonth, intlFigure, intlOrgSet, intlRevenue, intlRevenueMonth } from "@/lib/intl-eng";
 import {
   investmentCompletion,
   investmentDataDate,
@@ -35,7 +35,7 @@ const OV_CSS = `
 .ov-page {
   --ov-title: 17px; --ov-hero: 34px; --ov-rate: 30px; --ov-aux: 21px;
   --ov-label: 14px; --ov-meta: 13px; --ov-unit: 13px; --ov-tick: 12px; --ov-bar-label: 13px;
-  --ov-ring: 112px; --ov-bar: 14px; --ov-vbar: 40px; --ov-icon: 28px; --ov-btn: 26px;
+  --ov-ring: 100px; --ov-bar: 14px; --ov-vbar: 40px; --ov-icon: 28px; --ov-btn: 26px;
   --ov-pad-x: 18px; --ov-pad-y: 12px;
   --ov-body: 10px; --ov-bar-gap: 12px; --ov-cat: 30px; --ov-head: 28px; --ov-cat-font: 13px;
 }
@@ -43,7 +43,7 @@ const OV_CSS = `
   .ov-page {
     --ov-title: 18px; --ov-hero: 40px; --ov-rate: 34px; --ov-aux: 24px;
     --ov-label: 15px; --ov-meta: 13px; --ov-unit: 14px; --ov-tick: 12px; --ov-bar-label: 14px;
-    --ov-ring: 144px; --ov-bar: 18px; --ov-vbar: 50px; --ov-icon: 30px; --ov-btn: 28px;
+    --ov-ring: 124px; --ov-bar: 18px; --ov-vbar: 50px; --ov-icon: 30px; --ov-btn: 28px;
     --ov-pad-x: 22px; --ov-pad-y: 16px;
     --ov-body: 14px; --ov-bar-gap: 18px; --ov-cat-font: 14px;
   }
@@ -97,7 +97,7 @@ const PLAN_COL = "linear-gradient(180deg, #C4D9F8 0%, #A9C9F5 100%)";
 const ACTUAL_COL = `linear-gradient(180deg, ${OCEAN} 0%, ${TECH} 100%)`;
 
 function metricText(m: Metric, compact: boolean) {
-  if (m.value == null) return { text: "—", hint: m.statusText || "未取得" };
+  if (m.value == null) return { text: "—", hint: m.status === "incomplete" ? "数据不完整" : "" };
   return {
     text: m.unit === "万元" ? fmtWan(m.value, compact) : m.unit === "个" ? fmt(m.value, 0) : fmt(m.value, 2),
     hint: "",
@@ -511,12 +511,14 @@ export function OverviewPage() {
   const orgs = intlOrgSet(scope.orgId, !scope.sub, new Set(scopeOrgIds(scope)));
   const rev = intlRevenue(orgs, revMonth ?? "0000-00");
   const award = intlAward(orgs, awardMonth ?? "0000-00");
-  const revRate = revMonth && rev.rate != null ? rev.rate : null;
-  const awardRate = awardMonth && award.rate != null ? award.rate : null;
-  const revPlan = revMonth ? wan(rev.plan) : null;
-  const revActual = revMonth ? wan(rev.actual) : null;
-  const awardTarget = awardMonth ? wan(award.target) : null;
-  const awardActual = awardMonth ? wan(award.actual) : null;
+  const revFig = intlFigure(rev, revMonth);
+  const awardFig = intlFigure({ ...award, plan: award.target }, awardMonth);
+  const revRate = revFig.rate;
+  const awardRate = awardFig.rate;
+  const revPlan = revFig.plan;
+  const revActual = revFig.actual;
+  const awardTarget = awardFig.plan;
+  const awardActual = awardFig.actual;
   const intlMax = niceMax(Math.max(revPlan ?? 0, revActual ?? 0, awardTarget ?? 0, awardActual ?? 0));
   const revEnd = revMonth ? monthEnd(revMonth) : null;
   const awardEnd = awardMonth ? monthEnd(awardMonth) : null;
@@ -574,9 +576,17 @@ export function OverviewPage() {
               </div>
             </div>
             <div className="flex min-h-0 flex-1 flex-col justify-center" style={{ gap: "var(--ov-bar-gap)", paddingTop: "var(--ov-bar-gap)" }}>
-              <HBar label="年度指导计划额" value={guideWan} max={invMax} fill={PLAN_FILL} />
-              <HBar label="本年累计完成投资" value={compWan} max={invMax} fill={ACTUAL_FILL} />
-              {guideWan == null && compWan == null ? null : <Axis max={invMax} />}
+              {guideWan == null && compWan == null ? (
+                <div className="flex flex-1 items-center justify-center text-[#A3B3C6]" style={{ fontSize: "var(--ov-label)" }} data-testid="ov-inv-empty">
+                  暂无数据
+                </div>
+              ) : (
+                <>
+                  <HBar label="年度指导计划额" value={guideWan} max={invMax} fill={PLAN_FILL} />
+                  <HBar label="本年累计完成投资" value={compWan} max={invMax} fill={ACTUAL_FILL} />
+                  <Axis max={invMax} />
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -584,24 +594,24 @@ export function OverviewPage() {
 
       <Card title="资金管理" icon={WalletCards} href={link("/funds/")} rebuilt testId="ov-funds">
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="grid flex-[1.25] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 pb-3">
+          <div className="grid flex-[1.25] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 pb-3">
             <div className="min-w-0 shrink-0" data-testid="ov-fund-bal">
               <Label>资金余额</Label>
               <div className="mt-2">
                 <Num value={bal.balance == null ? "—" : fmtWan(toWan(bal.balance))} unit="万元" color={DEEP} size="var(--ov-hero)" />
               </div>
             </div>
-            <div className="w-fit justify-self-center space-y-2.5">
+            <div className="grid w-fit grid-cols-[auto_auto_auto_auto] items-center gap-x-2.5 gap-y-2.5 justify-self-center" data-testid="ov-fund-legend">
               {parts.map((p) => (
                 <div
                   key={p.key}
-                  className="grid grid-cols-[auto_4.6rem_3.4rem_minmax(5.6em,auto)] items-center gap-x-2.5"
+                  className="col-span-4 grid grid-cols-subgrid items-center"
                   style={{ fontSize: "var(--ov-label)" }}
                   data-testid={p.key === "商业银行" ? "ov-fund-bank" : "ov-fund-finance"}
                 >
                   <span className="size-2.5 rounded-[3px]" style={{ background: p.color }} />
-                  <span className="text-[#526B85]">{p.key}</span>
-                  <span className="num text-right text-[#526B85]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
+                  <span className="whitespace-nowrap text-[#526B85]">{p.key}</span>
+                  <span className="num pl-1 text-right text-[#526B85]">{p.share == null ? "—" : `${fmt(p.share, 1)}%`}</span>
                   <span className="num text-right font-semibold whitespace-nowrap" style={{ color: DEEP }}>
                     {p.balance == null ? "—" : fmtWan(toWan(p.balance))}
                   </span>
@@ -650,18 +660,18 @@ export function OverviewPage() {
             rate={revRate}
             max={intlMax}
             testId="ov-intl-rev"
-            empty={revPlan == null && !(revMonth && rev.records > 0)}
+            empty={revFig.empty}
             items={[
               { label: "同期累计收入计划", value: revPlan, fill: PLAN_COL },
               { label: "累计收入", value: revActual, fill: ACTUAL_COL },
             ]}
           />
           <IntlBlock
-            label="承揽计划完成率"
+            label="承揽额计划完成率"
             rate={awardRate}
             max={intlMax}
             testId="ov-intl-award"
-            empty={awardTarget == null && !(awardMonth && award.records > 0)}
+            empty={awardFig.empty}
             items={[
               { label: "年度承揽目标", value: awardTarget, fill: PLAN_COL },
               { label: "累计承揽额", value: awardActual, fill: ACTUAL_COL },

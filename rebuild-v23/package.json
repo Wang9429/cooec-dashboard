@@ -10,6 +10,7 @@
     "validate": "tsx scripts/validate.ts",
     "parity": "tsx scripts/parity.ts",
     "e2e": "tsx scripts/e2e.ts",
+    "test:intl-edge": "tsx scripts/intl-edge.test.ts",
     "overview:cards": "tsx scripts/overview-cards.ts",
     "ocf:explain": "tsx scripts/ocf-explain.ts",
     "property:parity": "tsx scripts/property-parity.ts",
