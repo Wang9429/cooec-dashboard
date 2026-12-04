@@ -45,6 +45,49 @@
       "publishedAt": "2026-12-04T01:33:11Z",
       "publishedAtShanghai": "2026-12-04 09:33:11 (UTC+8)",
       "note": "局部更新：综合总览、资金管理、产权管理三页由 c5e567a 重建（三页定稿版本）；V2.3 投资管理、国际化业务、工程项目管理仍为原始基线 409c48e 构建"
+    },
+    {
+      "modules": [
+        "综合总览",
+        "投资管理",
+        "资金管理",
+        "产权管理",
+        "国际化业务"
+      ],
+      "routes": [
+        "/cooec-dashboard/v23/overview/",
+        "/cooec-dashboard/v23/investment/",
+        "/cooec-dashboard/v23/funds/",
+        "/cooec-dashboard/v23/property-rights/",
+        "/cooec-dashboard/v23/international-business/"
+      ],
+      "retiredModules": [
+        "工程项目管理"
+      ],
+      "redirects": [
+        {
+          "from": "/cooec-dashboard/v23/engineering-projects/",
+          "to": "/cooec-dashboard/v23/overview/",
+          "keepsQuery": [
+            "org",
+            "sub",
+            "asof"
+          ]
+        }
+      ],
+      "entry": {
+        "route": "/cooec-dashboard/v23/",
+        "to": "/cooec-dashboard/v23/overview/"
+      },
+      "sourceCommit": "2f7e27216cedd2d83209ad7e23eb9345028a01a6",
+      "sourceCommitShort": "2f7e272",
+      "sourceBranch": "cursor/funds-v23-rebuild-7681",
+      "pagesCommit": "5681c4b2a48320d0f46a1282664c9753c685c3b3",
+      "pagesCommitShort": "5681c4b",
+      "rollbackPagesCommit": "6286dc9e6ca3cfac4aad9d7cbee1ba483ac124e0",
+      "publishedAt": "2026-12-04T11:34:47Z",
+      "publishedAtShanghai": "2026-12-04 19:34:47 (UTC+8)",
+      "note": "五页正式发布：综合总览、投资管理、资金管理、产权管理、国际化业务均由 2f7e272 干净构建；工程项目管理下线，导航与总览入口移除，旧地址带组织、范围、日期参数跳转综合总览；V2.3 根入口进入综合总览。仅新增 _next 资源并替换上述路由文件，未删除旧资源；V2.2、V2.4 未改动"
     }
   ]
 }
